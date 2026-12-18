@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { amenityQuotaService, reservationService, reservationAmenityService } from '../services/resources';
 import useQuery from '../hooks/useQuery';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
 import '../styles/pages.scss';
 
 const emptyForm = { reservationId: '', quotaId: '', quantity: 1, unitPrice: '' };
@@ -207,7 +208,7 @@ export default function ReservationAmenities() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Reserva</th>
@@ -228,8 +229,8 @@ export default function ReservationAmenities() {
                 <td>#{consumption.reservationId}</td>
                 <td>{consumption.amenityName || '-'}</td>
                 <td>{consumption.quantity}</td>
-                <td>${consumption.unitPrice.toFixed(2)}</td>
-                <td>${consumption.totalAmount.toFixed(2)}</td>
+                <td>{formatPrice(consumption.unitPrice)}</td>
+                <td>{formatPrice(consumption.totalAmount)}</td>
                 <td>
                   <button className="btn btn-small" onClick={(e) => { e.stopPropagation(); setSelected(consumption); }}>
                     Ver detalle
@@ -244,7 +245,7 @@ export default function ReservationAmenities() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">
@@ -252,8 +253,8 @@ export default function ReservationAmenities() {
             <p><strong>Reserva:</strong> #{selected.reservationId}</p>
             <p><strong>Servicio:</strong> {selected.amenityName || '-'}</p>
             <p><strong>Cantidad por día:</strong> {selected.quantity}</p>
-            <p><strong>Precio unitario:</strong> ${selected.unitPrice.toFixed(2)}</p>
-            <p><strong>Total:</strong> ${selected.totalAmount.toFixed(2)}</p>
+            <p><strong>Precio unitario:</strong> {formatPrice(selected.unitPrice)}</p>
+            <p><strong>Total:</strong> {formatPrice(selected.totalAmount)}</p>
             <button className="btn btn-secondary" onClick={() => setSelected(null)}>Cerrar detalle</button>
           </div>
         )}

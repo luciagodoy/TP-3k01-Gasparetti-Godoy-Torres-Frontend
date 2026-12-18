@@ -24,27 +24,34 @@
   }
 }
 
+.room-results {
+  margin-bottom: 1rem;
+}
+
+.room-results h3,
+.room-results p {
+  margin: 0 0 0.35rem;
+}
+
+.room-filters .stay-date-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #992e23;
+}
+
+.room-filters .date-input-trigger[aria-invalid="true"] {
+  border-color: #992e23;
+}
+
 .room-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 1.75rem;
 }
 
 .room-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  background: var(--surface);
   display: flex;
   flex-direction: column;
-  box-shadow: var(--shadow);
-  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-}
-
-.room-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lifted);
-  border-color: var(--primary);
 }
 
 .room-card-image {
@@ -62,11 +69,11 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.6);
   color: #fff;
   border: none;
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   cursor: pointer;
   font-size: 1rem;
@@ -123,14 +130,11 @@
   justify-content: center;
   background: var(--surface-soft);
   color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  font-size: 0.9rem;
 }
 
 .room-card-body {
-  padding: 1.5rem;
+  padding-top: 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -138,27 +142,67 @@
 }
 
 .room-card-title {
-  font-size: 1.3rem;
-  font-weight: 600;
+  font-size: 1.6rem;
+  line-height: 1.15;
+  font-weight: 400;
   margin: 0;
-  color: var(--surface-text);
 }
 
 .room-card-meta {
-  color: var(--surface-muted);
-  font-size: 0.9rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
 
 .room-card-price {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: var(--accent);
+  font-size: 1.125rem;
+  font-weight: 600;
   margin-top: 0.4rem;
+}
+
+.room-card-price + .field-hint {
+  margin-top: 0.25rem;
 }
 
 .room-card-footer {
   margin-top: auto;
   padding-top: 1rem;
+}
+
+.reservation-list {
+  list-style: none;
+}
+
+.reservation-item {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.75rem 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.reservation-item .field-hint {
+  margin: 0.75rem 0 0;
+  max-width: 48ch;
+}
+
+.reservation-services {
+  margin-top: 0.75rem;
+
+  ul {
+    padding-left: 1.2rem;
+    list-style: disc;
+  }
+}
+
+.reservation-actions {
+  margin-top: 1rem;
+}
+
+@include breakpoint-up(lg) {
+  .reservation-item {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 3fr);
+    gap: 2rem;
+  }
 }
 
 .button-hint {

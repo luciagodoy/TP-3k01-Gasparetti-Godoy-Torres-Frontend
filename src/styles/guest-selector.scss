@@ -9,13 +9,13 @@
   align-items: center;
   gap: 0.6rem;
   padding: 1rem 1.1rem;
-  border: 1px solid rgba(163, 137, 79, 0.18);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-sm);
   font-family: inherit;
   font-size: 1rem;
   text-align: left;
-  color: #2c241b;
-  background: #fbf5ed;
+  color: var(--text);
+  background: #fff;
   cursor: pointer;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
@@ -26,9 +26,8 @@
 }
 
 .guest-selector-trigger:focus-visible {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 4px rgba(163, 137, 79, 0.16);
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
 }
 
 .guest-selector-icon {
@@ -115,7 +114,7 @@
 
 .guest-selector-step:disabled {
   border-color: transparent;
-  background: #e7e3dc;
+  background: #e4e9e6;
   color: var(--muted);
   cursor: not-allowed;
 }

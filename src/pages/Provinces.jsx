@@ -129,7 +129,7 @@ export default function Provinces() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -160,7 +160,7 @@ export default function Provinces() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">

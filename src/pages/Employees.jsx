@@ -170,7 +170,7 @@ export default function Employees() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Nombre</th>
@@ -207,7 +207,7 @@ export default function Employees() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">

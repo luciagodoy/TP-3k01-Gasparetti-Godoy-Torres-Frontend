@@ -3,6 +3,7 @@ import { roomCategoryService } from '../services/resources';
 import { useAuth } from '../context/useAuth';
 import useQuery from '../hooks/useQuery';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
 import '../styles/pages.scss';
 
 const emptyForm = { name: '', description: '', capacity: 1, imageUrls: '', pricePerNight: '' };
@@ -157,7 +158,7 @@ export default function RoomCategories() {
 
       <div className="list-container">
         <h3>Categorías</h3>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -180,7 +181,7 @@ export default function RoomCategories() {
                 <td>{category.name}</td>
                 <td>{category.description || '-'}</td>
                 <td>{category.capacity}</td>
-                <td>${(category.pricePerNight ?? 0).toFixed(2)}</td>
+                <td>{formatPrice(category.pricePerNight)}</td>
                 <td>
                   {category.imageUrls.length ? (
                     <div className="table-thumbnail">
@@ -207,7 +208,7 @@ export default function RoomCategories() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">
@@ -215,7 +216,7 @@ export default function RoomCategories() {
             <p><strong>Denominación:</strong> {selected.name}</p>
             <p><strong>Descripción:</strong> {selected.description || '-'}</p>
             <p><strong>Capacidad:</strong> hasta {selected.capacity} personas</p>
-            <p><strong>Precio por noche:</strong> ${(selected.pricePerNight ?? 0).toFixed(2)}</p>
+            <p><strong>Precio por noche:</strong> {formatPrice(selected.pricePerNight)}</p>
             <p><strong>Imágenes:</strong> {selected.imageUrls.length}</p>
             <button className="btn btn-secondary" onClick={() => setSelected(null)}>Cerrar detalle</button>
           </div>

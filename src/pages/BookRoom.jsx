@@ -7,6 +7,8 @@ import {
 import { Reservation } from '../models';
 import { isValidQuantity } from '../utils/quantity';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
+import { displayDate } from '../utils/hotelDate';
 import '../styles/pages.scss';
 
 export default function BookRoom() {
@@ -130,11 +132,11 @@ export default function BookRoom() {
           {room ? (
             <>
               <h3>{room.category?.name}</h3>
-              <p>Habitación N° {room.number} · Piso {room.floor}</p>
-              <p>Check-in: {startDate} · Check-out: {endDate} ({nights} {nights === 1 ? 'noche' : 'noches'})</p>
+              <p>Habitación N° {room.number}, piso {room.floor}</p>
+              <p>Del {displayDate(startDate)} al {displayDate(endDate)} ({nights} {nights === 1 ? 'noche' : 'noches'})</p>
               {quote ? (
                 <>
-                  <p className="room-card-price">Total: ${quote.total.toFixed(2)}</p>
+                  <p className="room-card-price">Total: {formatPrice(quote.total)}</p>
                   {quote.isAdjusted && (
                     <>
                       <p className="field-hint">El precio de cada noche varía según la ocupación y la anticipación de la reserva:</p>
@@ -142,10 +144,10 @@ export default function BookRoom() {
                         {quote.nights.map((night) => (
                           <li key={night.date}>
                             <span>
-                              {night.date}
+                              {displayDate(night.date)}
                               {night.adjustmentSummary && <small> ({night.adjustmentSummary})</small>}
                             </span>
-                            <strong>${night.price.toFixed(2)}</strong>
+                            <strong>{formatPrice(night.price)}</strong>
                           </li>
                         ))}
                       </ul>
@@ -200,7 +202,7 @@ export default function BookRoom() {
               <h4>{activeAmenity.name}</h4>
               {currentPrice ? (
                 <p>
-                  Precio actual: ${currentPrice.price.toFixed(2)} por unidad por día. Se cobra por cada una de
+                  Precio actual: {formatPrice(currentPrice.price)} por unidad por día. Se cobra por cada una de
                   las {nights} {nights === 1 ? 'noche' : 'noches'} de tu estadía.
                 </p>
               ) : (
@@ -226,8 +228,7 @@ export default function BookRoom() {
                     <input id="book-quantity" type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
                     {currentPrice && isValidQuantity(quantity) && (
                       <p className="field-hint">
-                        Total: {quantity} × ${currentPrice.price.toFixed(2)} × {nights} {nights === 1 ? 'noche' : 'noches'} = $
-                        {(Number(quantity) * currentPrice.price * nights).toFixed(2)}
+                        Total: {quantity} × {formatPrice(currentPrice.price)} × {nights} {nights === 1 ? 'noche' : 'noches'} = {formatPrice(Number(quantity) * currentPrice.price * nights)}
                       </p>
                     )}
                   </div>
@@ -261,13 +262,13 @@ export default function BookRoom() {
                       <td>{amenityName}</td>
                       <td>{line.quantity}</td>
                       <td>{nights}</td>
-                      <td>${line.unitPrice.toFixed(2)}</td>
-                      <td>${line.totalAmount.toFixed(2)}</td>
+                      <td>{formatPrice(line.unitPrice)}</td>
+                      <td>{formatPrice(line.totalAmount)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <p><strong>Total servicios: ${amenitiesTotal.toFixed(2)}</strong></p>
+              <p><strong>Total servicios: {formatPrice(amenitiesTotal)}</strong></p>
             </div>
           )}
 
@@ -283,8 +284,8 @@ export default function BookRoom() {
         <div className="details-card">
           <h3>¡Reserva confirmada!</h3>
           <p>Tu reserva N° {reservation?.id} fue creada correctamente.</p>
-          <p><strong>Total alojamiento:</strong> ${(reservation?.totalAmount ?? 0).toFixed(2)}</p>
-          {addedLines.length > 0 && <p><strong>Total servicios:</strong> ${amenitiesTotal.toFixed(2)}</p>}
+          <p><strong>Total alojamiento:</strong> {formatPrice(reservation?.totalAmount)}</p>
+          {addedLines.length > 0 && <p><strong>Total servicios:</strong> {formatPrice(amenitiesTotal)}</p>}
           <Link className="btn btn-primary" to="/my-reservations">Ver mis reservas</Link>
         </div>
       )}

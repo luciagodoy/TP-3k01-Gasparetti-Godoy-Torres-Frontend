@@ -3,6 +3,7 @@ import { reservationService } from '../services/resources';
 import { RESERVATION_STATUS } from '../models';
 import useQuery from '../hooks/useQuery';
 import Notice from '../components/Notice';
+import { displayDate } from '../utils/hotelDate';
 import '../styles/pages.scss';
 
 const STAY_LABELS = {
@@ -73,7 +74,7 @@ export default function OccupiedRooms() {
                 <td>{stay.room?.floor ?? '-'}</td>
                 <td>{stay.room?.category?.name ?? '-'}</td>
                 <td>{stay.guest?.user?.username ?? stay.guestId}</td>
-                <td>{stay.startDate} → {stay.endDate}</td>
+                <td>{displayDate(stay.startDate)} al {displayDate(stay.endDate)}</td>
                 <td>
                   <span className={`badge badge-${stay.status}`}>{STAY_LABELS[stay.status] ?? stay.status}</span>
                 </td>

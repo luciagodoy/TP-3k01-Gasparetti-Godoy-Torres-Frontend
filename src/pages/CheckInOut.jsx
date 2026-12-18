@@ -3,6 +3,7 @@ import { guestService, reservationService } from '../services/resources';
 import confirmOutOfHours from '../utils/confirmOutOfHours';
 import downloadFile from '../utils/downloadFile';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
 import '../styles/pages.scss';
 
 export default function CheckInOut() {
@@ -158,7 +159,7 @@ export default function CheckInOut() {
             <p><strong>Inicio:</strong> {reservation.startDate}</p>
             <p><strong>Fin:</strong> {reservation.endDate} ({reservation.nights} {reservation.nights === 1 ? 'noche' : 'noches'})</p>
             <p><strong>Estado:</strong> {reservation.status}</p>
-            <p><strong>Monto alojamiento:</strong> ${reservation.totalAmount.toFixed(2)}</p>
+            <p><strong>Monto alojamiento:</strong> {formatPrice(reservation.totalAmount)}</p>
             {!reservation.canCheckOut && (
               <p className="field-hint">Sólo se puede hacer check-out de una reserva con check-in registrado.</p>
             )}

@@ -5,6 +5,7 @@ import useQuery from '../hooks/useQuery';
 import { addDays, hotelToday } from '../utils/hotelDate';
 import DateInput from '../components/DateInput';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
 import '../styles/pages.scss';
 
 const STATUS_OPTIONS = [
@@ -265,7 +266,7 @@ export default function Reservations() {
                 {!editingId
                   ? 'Si lo dejás vacío se cobra la tarifa del día según ocupación y antelación.'
                   : nightlyRate !== null
-                    ? `Si cambiás las fechas, el monto se recalcula con la tarifa pactada ($${nightlyRate.toFixed(2)} por noche). Podés corregirlo a mano.`
+                    ? `Si cambiás las fechas, el monto se recalcula con la tarifa pactada (${formatPrice(nightlyRate)} por noche). Podés corregirlo a mano.`
                     : 'Si cambiás las fechas, revisá el monto.'}
               </p>
             </div>
@@ -341,7 +342,7 @@ export default function Reservations() {
                 <td>
                   <span className={`badge badge-${reservation.status}`}>{reservation.status}</span>
                 </td>
-                <td>{reservation.totalAmount ? `$${reservation.totalAmount.toFixed(2)}` : '-'}</td>
+                <td>{reservation.totalAmount ? `${formatPrice(reservation.totalAmount)}` : '-'}</td>
                 <td>
                   <button className="btn btn-small" onClick={(e) => { e.stopPropagation(); handleSelect(reservation.id); }}>
                     Ver detalle
@@ -370,23 +371,23 @@ export default function Reservations() {
             <p><strong>Fin:</strong> {selected.endDate} ({selected.nights} {selected.nights === 1 ? 'noche' : 'noches'})</p>
             <p>
               <strong>Habitación:</strong> N° {selected.room ? selected.room.number : selected.roomId}
-              {selected.room && ` · Piso ${selected.room.floor}`}
-              {selected.room?.category && ` · ${selected.room.category.name}`}
+              {selected.room && `, piso ${selected.room.floor}`}
+              {selected.room?.category && `, ${selected.room.category.name}`}
             </p>
-            <p><strong>Alojamiento:</strong> ${(selected.totalAmount ?? 0).toFixed(2)}</p>
+            <p><strong>Alojamiento:</strong> {formatPrice((selected.totalAmount ?? 0))}</p>
             {selected.consumedAmenities.length > 0 && (
               <>
                 <p><strong>Servicios consumidos:</strong></p>
                 <ul>
                   {selected.consumedAmenities.map((line) => (
                     <li key={line.id}>
-                      {line.amenityName ?? `Cupo #${line.quotaId}`} × {line.quantity} — ${(line.totalAmount ?? 0).toFixed(2)}
+                      {line.amenityName ?? `Cupo #${line.quotaId}`} × {line.quantity}: {formatPrice((line.totalAmount ?? 0))}
                     </li>
                   ))}
                 </ul>
               </>
             )}
-            <p><strong>Total:</strong> ${selected.total.toFixed(2)}</p>
+            <p><strong>Total:</strong> {formatPrice(selected.total)}</p>
 
             <h4>Huésped</h4>
             {selected.guest ? (

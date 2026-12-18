@@ -178,7 +178,7 @@ export default function Users() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Usuario</th>
@@ -215,7 +215,7 @@ export default function Users() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">

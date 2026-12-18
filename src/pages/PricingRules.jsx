@@ -205,7 +205,7 @@ export default function PricingRules() {
             </select>
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Mide</th>
@@ -242,7 +242,7 @@ export default function PricingRules() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {filteredRules.length === 0 && <p>No hay reglas: todas las noches se cobran al precio base de su categoría.</p>}
 
         {selected && (

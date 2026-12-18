@@ -173,7 +173,7 @@ export default function BookRoom() {
 
           <div className="list-container">
             <h3>Servicios disponibles</h3>
-            <table className="table">
+            <div className="table-scroll"><table className="table">
               <thead>
                 <tr>
                   <th>Servicio</th>
@@ -194,7 +194,7 @@ export default function BookRoom() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
 
           {activeAmenity && (
@@ -246,7 +246,7 @@ export default function BookRoom() {
           {addedLines.length > 0 && (
             <div className="list-container">
               <h3>Servicios agregados</h3>
-              <table className="table">
+              <div className="table-scroll"><table className="table">
                 <thead>
                   <tr>
                     <th>Servicio</th>
@@ -267,7 +267,7 @@ export default function BookRoom() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
               <p><strong>Total servicios: {formatPrice(amenitiesTotal)}</strong></p>
             </div>
           )}

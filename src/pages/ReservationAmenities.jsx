@@ -208,7 +208,7 @@ export default function ReservationAmenities() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Reserva</th>
@@ -245,7 +245,7 @@ export default function ReservationAmenities() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">

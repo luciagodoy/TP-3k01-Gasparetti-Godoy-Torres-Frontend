@@ -234,7 +234,7 @@ export default function Rooms() {
             <p className="field-hint">Elegí las dos fechas para filtrar por disponibilidad.</p>
           )}
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Número</th>
@@ -274,7 +274,7 @@ export default function Rooms() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {selected && (
           <div className="details-card">
             <h4>Detalle de la habitación seleccionada</h4>

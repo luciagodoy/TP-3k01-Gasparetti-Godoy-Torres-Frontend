@@ -314,7 +314,7 @@ export default function Reservations() {
             <p className="field-hint">Elegí las dos fechas para filtrar por rango.</p>
           )}
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -362,7 +362,7 @@ export default function Reservations() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {selected && (
           <div className="details-card">
             <h4>Reserva N° {selected.id}</h4>

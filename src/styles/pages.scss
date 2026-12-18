@@ -280,7 +280,16 @@
 
 .list-container {
   margin-top: 2rem;
+}
+
+.table-scroll {
   overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--bg) 30%, transparent) left / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--bg) 30%, transparent) right / 2.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.2), transparent) left / 0.9rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.2), transparent) right / 0.9rem 100% no-repeat scroll;
+  background-color: var(--bg);
 }
 
 .list-container h3 {

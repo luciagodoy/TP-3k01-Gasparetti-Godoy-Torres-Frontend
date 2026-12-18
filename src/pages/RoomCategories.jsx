@@ -158,7 +158,7 @@ export default function RoomCategories() {
 
       <div className="list-container">
         <h3>Categorías</h3>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -208,7 +208,7 @@ export default function RoomCategories() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">

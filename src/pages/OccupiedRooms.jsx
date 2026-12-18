@@ -56,7 +56,7 @@ export default function OccupiedRooms() {
             </select>
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Habitación</th>
@@ -81,7 +81,7 @@ export default function OccupiedRooms() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {!loading && visibleStays.length === 0 && <p>No hay habitaciones ocupadas para este filtro.</p>}
       </div>
     </div>

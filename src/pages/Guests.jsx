@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { guestService, reservationService } from '../services/resources';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
 import LocationSelector from '../components/LocationSelector';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const emptyForm = {
@@ -13,6 +16,13 @@ const emptyForm = {
   documentNumber: '',
   cityId: '',
   country: 'Argentina',
+};
+const REQUIRED = { documentNumber: 'Completá el documento.', cityId: 'Elegí la provincia y la ciudad.' };
+const REQUIRED_TO_CREATE = {
+  username: 'Completá el usuario.',
+  email: 'Completá el email.',
+  password: 'Completá la contraseña.',
+  ...REQUIRED,
 };
 
 function GuestHistory({ guestId }) {
@@ -29,7 +39,7 @@ function GuestHistory({ guestId }) {
       {loading && <p>Cargando...</p>}
       {!loading && !error && reservations.length === 0 && <p>Este huésped todavía no tiene reservas.</p>}
       {reservations.length > 0 && (
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Reserva</th>
@@ -50,7 +60,7 @@ function GuestHistory({ guestId }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </>
   );
@@ -59,6 +69,7 @@ function GuestHistory({ guestId }) {
 export default function Guests() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -79,11 +90,13 @@ export default function Guests() {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
+    clearError(name);
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
     setShowForm(false);
   };
@@ -92,12 +105,15 @@ export default function Guests() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
+    const missing = missingFields(formData, editingId ? REQUIRED : REQUIRED_TO_CREATE);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
+      return;
+    }
     if (editingId) {
-      if (!formData.documentNumber || !formData.cityId) {
-        setError('Completa todos los campos requeridos.');
-        return;
-      }
       setLoading(true);
       try {
         await guestService.update(editingId, {
@@ -111,14 +127,10 @@ export default function Guests() {
         fetchGuests();
       } catch (err) {
         setError(err.message);
+        showErrors(err.fields);
       } finally {
         setLoading(false);
       }
-      return;
-    }
-
-    if (!formData.username || !formData.email || !formData.password || !formData.documentNumber || !formData.cityId) {
-      setError('Completa todos los campos requeridos.');
       return;
     }
 
@@ -138,6 +150,7 @@ export default function Guests() {
       fetchGuests();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
@@ -161,6 +174,7 @@ export default function Guests() {
   };
 
   const handleEdit = (guest) => {
+    showErrors();
     setFormData({
       username: guest.user?.username || '',
       email: guest.user?.email || '',
@@ -190,39 +204,49 @@ export default function Guests() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
             {!editingId && (
               <>
-                <div className="form-group">
-                  <label htmlFor="guest-username">Usuario</label>
-                  <input id="guest-username" type="text" name="username" value={formData.username} onChange={handleInputChange} placeholder="Nombre de usuario" />
-                </div>
-                <div className="form-group">
-                  <label htmlFor="guest-email">Email</label>
-                  <input id="guest-email" type="email" name="email" value={formData.email} onChange={handleInputChange} placeholder="juan@example.com" />
-                </div>
-                <div className="form-group">
-                  <label htmlFor="guest-password">Contraseña</label>
-                  <input id="guest-password" type="password" name="password" value={formData.password} onChange={handleInputChange} placeholder="Contraseña" />
-                </div>
+                <FormField
+                  id="guest-username" label="Usuario"
+                  type="text" name="username" value={formData.username} onChange={handleInputChange} placeholder="Nombre de usuario"
+                  error={errors.username}
+                />
+                <FormField
+                  id="guest-email" label="Email"
+                  type="email" name="email" value={formData.email} onChange={handleInputChange} placeholder="juan@example.com"
+                  error={errors.email}
+                />
+                <FormField
+                  id="guest-password" label="Contraseña"
+                  type="password" name="password" value={formData.password} onChange={handleInputChange} placeholder="Contraseña"
+                  error={errors.password}
+                />
               </>
             )}
-            <div className="form-group">
-              <label htmlFor="guest-phone">Teléfono</label>
-              <input id="guest-phone" type="tel" name="phone" value={formData.phone} onChange={handleInputChange} placeholder="123456789" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="guest-document">Documento de Identidad</label>
-              <input id="guest-document" type="text" name="documentNumber" value={formData.documentNumber} onChange={handleInputChange} placeholder="12345678" />
-            </div>
+            <FormField
+              id="guest-phone" label="Teléfono"
+              type="tel" name="phone" value={formData.phone} onChange={handleInputChange} placeholder="123456789"
+              error={errors.phone}
+            />
+            <FormField
+              id="guest-document" label="Documento de Identidad"
+              type="text" name="documentNumber" value={formData.documentNumber} onChange={handleInputChange} placeholder="12345678"
+              error={errors.documentNumber}
+            />
             <LocationSelector
               cityId={formData.cityId}
-              onChange={(cityId) => setFormData((prev) => ({ ...prev, cityId }))}
+              onChange={(cityId) => {
+                clearError('cityId');
+                setFormData((prev) => ({ ...prev, cityId }));
+              }}
+              error={errors.cityId}
             />
-            <div className="form-group">
-              <label htmlFor="guest-country">País</label>
-              <input id="guest-country" type="text" name="country" value={formData.country} onChange={handleInputChange} placeholder="País" />
-            </div>
+            <FormField
+              id="guest-country" label="País"
+              type="text" name="country" value={formData.country} onChange={handleInputChange} placeholder="País"
+              error={errors.country}
+            />
             <button type="submit" className="btn btn-success" disabled={loading}>
               {loading ? 'Guardando...' : editingId ? 'Actualizar' : 'Guardar'}
             </button>
@@ -243,7 +267,7 @@ export default function Guests() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Usuario</th>
@@ -280,7 +304,7 @@ export default function Guests() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {selected && (
           <div className="details-card">
             <h4>Detalle del huésped seleccionado</h4>

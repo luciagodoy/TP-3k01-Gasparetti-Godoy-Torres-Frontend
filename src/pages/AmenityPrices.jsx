@@ -1,15 +1,25 @@
 import { useState } from 'react';
 import { amenityPriceService, amenityService } from '../services/resources';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
 import DateInput from '../components/DateInput';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const emptyForm = { amenityId: '', price: '', validFrom: '', validTo: '' };
+const REQUIRED = {
+  amenityId: 'Elegí un servicio.',
+  price: 'Completá el precio.',
+  validFrom: 'Elegí desde cuándo vale.',
+};
 
 export default function AmenityPrices() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
@@ -35,11 +45,13 @@ export default function AmenityPrices() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    clearError(name);
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
     setShowForm(false);
   };
@@ -48,9 +60,12 @@ export default function AmenityPrices() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
-    if (!formData.amenityId || !formData.price || !formData.validFrom) {
-      setError('Servicio, precio y fecha de inicio de vigencia son requeridos.');
+    const missing = missingFields(formData, REQUIRED);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
       return;
     }
 
@@ -73,12 +88,14 @@ export default function AmenityPrices() {
       fetchPrices();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
   };
 
   const handleEdit = (price) => {
+    showErrors();
     setFormData({
       amenityId: price.amenityId ?? price.amenity?.id ?? '',
       price: price.price,
@@ -122,28 +139,32 @@ export default function AmenityPrices() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="price-amenity">Servicio</label>
-              <select id="price-amenity" name="amenityId" value={formData.amenityId} onChange={handleChange}>
-                <option value="">Seleccionar servicio</option>
-                {amenities.map((amenity) => (
-                  <option key={amenity.id} value={amenity.id}>{amenity.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="form-group">
-              <label htmlFor="price-value">Precio</label>
-              <input id="price-value" type="number" step="0.01" name="price" value={formData.price} onChange={handleChange} placeholder="0.00" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="price-valid-from">Vigente desde</label>
-              <DateInput id="price-valid-from" name="validFrom" value={formData.validFrom} onChange={handleChange} />
-            </div>
-            <div className="form-group">
-              <label htmlFor="price-valid-to">Vigente hasta (opcional)</label>
-              <DateInput id="price-valid-to" name="validTo" value={formData.validTo} onChange={handleChange} min={formData.validFrom || undefined} />
-            </div>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
+            <FormField
+              id="price-amenity" as="select" label="Servicio"
+              name="amenityId" value={formData.amenityId} onChange={handleChange}
+              error={errors.amenityId}
+            >
+              <option value="">Seleccionar servicio</option>
+              {amenities.map((amenity) => (
+                <option key={amenity.id} value={amenity.id}>{amenity.name}</option>
+              ))}
+            </FormField>
+            <FormField
+              id="price-value" label="Precio"
+              type="number" step="0.01" name="price" value={formData.price} onChange={handleChange} placeholder="0.00"
+              error={errors.price}
+            />
+            <FormField
+              id="price-valid-from" as={DateInput} label="Vigente desde"
+              name="validFrom" value={formData.validFrom} onChange={handleChange}
+              error={errors.validFrom}
+            />
+            <FormField
+              id="price-valid-to" as={DateInput} label="Vigente hasta (opcional)"
+              name="validTo" value={formData.validTo} onChange={handleChange} min={formData.validFrom || undefined}
+              error={errors.validTo}
+            />
             <button type="submit" className="btn btn-success" disabled={loading}>
               {loading ? 'Guardando...' : editingId ? 'Actualizar' : 'Guardar'}
             </button>
@@ -164,7 +185,7 @@ export default function AmenityPrices() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -184,7 +205,7 @@ export default function AmenityPrices() {
               >
                 <td>{price.id}</td>
                 <td>{price.amenity?.name || '-'}</td>
-                <td>${price.price.toFixed(2)}</td>
+                <td>{formatPrice(price.price)}</td>
                 <td>{price.validFrom}</td>
                 <td>{price.validTo || 'Sin límite'}</td>
                 <td>
@@ -201,14 +222,14 @@ export default function AmenityPrices() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">
             <h4>Detalle del precio</h4>
             <p><strong>ID:</strong> {selected.id}</p>
             <p><strong>Servicio:</strong> {selected.amenity?.name || '-'}</p>
-            <p><strong>Precio:</strong> ${selected.price.toFixed(2)}</p>
+            <p><strong>Precio:</strong> {formatPrice(selected.price)}</p>
             <p><strong>Vigente desde:</strong> {selected.validFrom}</p>
             <p><strong>Vigente hasta:</strong> {selected.validTo || 'Sin límite'}</p>
             <button className="btn btn-secondary" onClick={() => setSelected(null)}>Cerrar detalle</button>

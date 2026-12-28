@@ -9,6 +9,8 @@ import GuestSelector from '../components/GuestSelector';
 import ImageGallery from '../components/ImageGallery';
 import Notice from '../components/Notice';
 import { largestCapacity } from '../models';
+import { validateStayDates } from '../utils/stayDates';
+import { formatPrice } from '../utils/currency';
 import '../styles/pages.scss';
 import '../styles/rooms.scss';
 
@@ -30,7 +32,7 @@ export default function SearchRooms() {
   const [error, setError] = useState(null);
   const { user, guest } = useAuth();
   const navigate = useNavigate();
-
+  const [dateError, setDateError] = useState(null);
 
   const [query, setQuery] = useState(() => ({
     filters: searchFilters(location.state || {}),
@@ -42,28 +44,52 @@ export default function SearchRooms() {
     onError: (err) => setError(err.message),
   });
 
-  const { data: rooms, loading } = useQuery(
+  const [roomRequest, setRoomRequest] = useState(null);
+  const [quoteRequestId, setQuoteRequestId] = useState(null);
+  const { data: rooms } = useQuery(
     `rooms:${query.id}:${JSON.stringify(query.filters)}`,
     () => roomService.list(query.filters),
-    { initialData: [], onError: (err) => setError(err.message) }
+    {
+      initialData: [],
+      onSuccess: () => setRoomRequest({ id: query.id, failed: false }),
+      onError: (err) => {
+        setRoomRequest({ id: query.id, failed: true });
+        setError(err.message);
+      },
+    }
   );
 
+  const loading = roomRequest?.id !== query.id;
   const { startDate: searchedStart, endDate: searchedEnd } = query.filters;
-  const hasDates = Boolean(searchedStart && searchedEnd);
+  const hasDates = Boolean(searchedStart && searchedEnd && searchedEnd > searchedStart);
   const { data: quotes } = useQuery(
     `quotes:${query.id}:${searchedStart}:${searchedEnd}`,
     () => pricingService.quote({ startDate: searchedStart, endDate: searchedEnd }),
-    { initialData: [], enabled: hasDates, onError: (err) => setError(err.message) }
+    {
+      initialData: [],
+      enabled: hasDates,
+      onSuccess: () => setQuoteRequestId(query.id),
+      onError: (err) => setError(err.message),
+    }
   );
   const quoteByCategory = new Map(quotes.map((quote) => [quote.categoryId, quote]));
 
-  const search = () => {
+  const search = (e) => {
+    e.preventDefault();
+    const validation = validateStayDates(filters);
+    setDateError(validation);
+    if (validation) {
+      const invalidId = validation.field === 'startDate' ? 'search-start' : 'search-end';
+      e.currentTarget.elements.namedItem(invalidId)?.focus();
+      return;
+    }
     setError(null);
     setQuery((prev) => ({ filters: searchFilters(filters), id: prev.id + 1 }));
   };
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
+    if (name === 'startDate' || name === 'endDate') setDateError(null);
     setFilters((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -97,7 +123,7 @@ export default function SearchRooms() {
     groups[categoryId].rooms.push(room);
     return groups;
   }, {});
-  const groups = Object.values(groupsByCategory);
+  const groups = loading || roomRequest?.failed ? [] : Object.values(groupsByCategory);
 
   return (
     <div className="page-container">
@@ -107,14 +133,30 @@ export default function SearchRooms() {
 
       <Notice type="error" onClose={() => setError(null)}>{error}</Notice>
 
-      <div className="room-filters">
+      <form className="room-filters" onSubmit={search}>
         <div className="form-group">
-          <label htmlFor="search-start">Fecha de Inicio</label>
-          <DateInput id="search-start" name="startDate" value={filters.startDate} onChange={handleFilterChange} min={today()} />
+          <label htmlFor="search-start">Entrada</label>
+          <DateInput
+            id="search-start"
+            invalid={dateError?.field === 'startDate'}
+            describedBy={dateError?.field === 'startDate' ? 'search-date-error' : undefined}
+            name="startDate"
+            value={filters.startDate}
+            onChange={handleFilterChange}
+            min={today()}
+          />
         </div>
         <div className="form-group">
-          <label htmlFor="search-end">Fecha de Fin</label>
-          <DateInput id="search-end" name="endDate" value={filters.endDate} onChange={handleFilterChange} min={filters.startDate || today()} />
+          <label htmlFor="search-end">Salida</label>
+          <DateInput
+            id="search-end"
+            invalid={dateError?.field === 'endDate'}
+            describedBy={dateError?.field === 'endDate' ? 'search-date-error' : undefined}
+            name="endDate"
+            value={filters.endDate}
+            onChange={handleFilterChange}
+            min={filters.startDate || today()}
+          />
         </div>
         <div className="form-group">
           <label id="search-category-label">Categoría</label>
@@ -128,58 +170,60 @@ export default function SearchRooms() {
           />
         </div>
         <div className="form-group">
-          <label htmlFor="search-people">Número de huéspedes</label>
+          <label htmlFor="search-people">Habitaciones y huéspedes</label>
           <GuestSelector id="search-people" name="people" value={filters.people} onChange={handleFilterChange} max={largestCapacity(categories)} />
         </div>
-        <button className="btn btn-primary" onClick={search} disabled={loading}>
+        <button className="btn btn-primary" type="submit" disabled={loading}>
           {loading ? 'Buscando...' : 'Buscar'}
         </button>
-      </div>
+        {dateError && <p id="search-date-error" className="stay-date-error" role="alert">{dateError.message}</p>}
+      </form>
 
-      <div className="room-grid">
+      <div className="room-results" aria-live="polite">
+        <h3>{hasDates ? 'Disponibilidad para tu estadía' : 'Tipos de habitación'}</h3>
+        {!hasDates && <p>Elegí tus fechas para consultar disponibilidad y reservar.</p>}
+        {loading && <p>Buscando habitaciones…</p>}
+      </div>
+      <div className="room-grid" aria-busy={loading}>
         {groups.map((group) => {
-          const quote = hasDates ? quoteByCategory.get(group.category.id) : null;
+          const quote = hasDates && quoteRequestId === query.id ? quoteByCategory.get(group.category.id) : null;
           return (
-          <div className="room-card" key={group.category.id}>
-            <ImageGallery images={group.category.imageUrls} alt={group.category.name} />
-            <div className="room-card-body">
-              <h3 className="room-card-title">{group.category.name}</h3>
-              <p className="room-card-meta">
-                {hasDates
-                  ? `${group.rooms.length} disponible${group.rooms.length === 1 ? '' : 's'} para esas fechas`
-                  : `${group.rooms.length} ${group.rooms.length === 1 ? 'habitación' : 'habitaciones'} en total`}
-              </p>
-              <p className="room-card-meta">Hasta {group.category.capacity} personas</p>
-              {group.category.description && <p className="room-card-meta">{group.category.description}</p>}
-              {quote ? (
-                <>
-                  <p className="room-card-price">
-                    ${quote.total.toFixed(2)} por {quote.nights.length} {quote.nights.length === 1 ? 'noche' : 'noches'}
-                  </p>
-                  <p className="room-card-meta">
-                    Promedio ${quote.averagePerNight.toFixed(2)} / noche
-                    {quote.isAdjusted && ' · tarifa según ocupación y antelación'}
-                  </p>
-                </>
-              ) : (
-                <p className="room-card-price">Desde ${(group.category.pricePerNight ?? 0).toFixed(2)} / noche</p>
-              )}
-              <div className="room-card-footer">
-                <span className="button-hint" title={hasDates ? undefined : 'Elegí las fechas de entrada y salida y tocá Buscar para poder reservar.'}>
-                  <button
-                    className="btn btn-success"
-                    onClick={() => handleBook(group)}
-                    disabled={!hasDates}
-                  >
-                    Reservar
-                  </button>
-                </span>
+            <div className="room-card" key={group.category.id}>
+              <ImageGallery images={group.category.imageUrls} alt={group.category.name} />
+              <div className="room-card-body">
+                <h4 className="room-card-title">{group.category.name}</h4>
+                <p className="room-card-meta">
+                  {hasDates
+                    ? `${group.rooms.length} disponible${group.rooms.length === 1 ? '' : 's'} para esas fechas`
+                    : `${group.rooms.length} ${group.rooms.length === 1 ? 'habitación' : 'habitaciones'} en total`}
+                </p>
+                <p className="room-card-meta">Hasta {group.category.capacity} personas</p>
+                {group.category.description && <p className="room-card-meta">{group.category.description}</p>}
+                {quote ? (
+                  <>
+                    <p className="room-card-price">
+                      {formatPrice(quote.total)} por {quote.nights.length} {quote.nights.length === 1 ? 'noche' : 'noches'}
+                    </p>
+                    <p className="room-card-meta">
+                      Promedio {formatPrice(quote.averagePerNight)} / noche
+                      {quote.isAdjusted && ', con tarifa según ocupación y antelación'}
+                    </p>
+                  </>
+                ) : (
+                  <p className="room-card-price">{hasDates ? 'Tarifa base' : 'Desde'} {formatPrice(group.category.pricePerNight ?? 0)} / noche</p>
+                )}
+                {hasDates && (
+                  <div className="room-card-footer">
+                    <button className="btn btn-success" type="button" onClick={() => handleBook(group)}>
+                      Reservar
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
           );
         })}
-        {!loading && groups.length === 0 && <p>No se encontraron habitaciones disponibles.</p>}
+        {!loading && !roomRequest?.failed && groups.length === 0 && <p>No se encontraron habitaciones disponibles.</p>}
       </div>
     </div>
   );

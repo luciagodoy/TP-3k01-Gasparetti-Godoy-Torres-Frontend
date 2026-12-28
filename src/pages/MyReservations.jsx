@@ -5,6 +5,7 @@ import useQuery from '../hooks/useQuery';
 import DateInput from '../components/DateInput';
 import Notice from '../components/Notice';
 import { displayDate } from '../utils/hotelDate';
+import { formatPrice } from '../utils/currency';
 import '../styles/pages.scss';
 
 export default function MyReservations() {
@@ -43,7 +44,7 @@ export default function MyReservations() {
         startDate: editing.startDate,
         endDate: editing.endDate,
       });
-      setMessage(`Reserva modificada. Nuevo total del alojamiento: $${updated.totalAmount.toFixed(2)}.`);
+      setMessage(`Reserva modificada. Nuevo total del alojamiento: ${formatPrice(updated.totalAmount)}.`);
       setEditing(null);
       fetchMyReservations();
     } catch (err) {
@@ -81,13 +82,13 @@ export default function MyReservations() {
 
       {reservations.length === 0 && <p>Todavía no tenés reservas.</p>}
 
-      <div className="room-grid">
+      <ul className="reservation-list">
         {reservations.map((reservation) => {
           const amenities = reservation.consumedAmenities;
 
           return (
-            <div className="room-card" key={reservation.id}>
-              <div className="room-card-body">
+            <li className="reservation-item" key={reservation.id}>
+              <div>
                 <h3 className="room-card-title">
                   {reservation.room?.category?.name || 'Habitación'} N° {reservation.room?.number}
                 </h3>
@@ -104,8 +105,10 @@ export default function MyReservations() {
                     <p className="field-hint">El total se vuelve a calcular con la tarifa de las fechas nuevas.</p>
                   </>
                 ) : (
-                  <p className="room-card-meta">{reservation.startDate} → {reservation.endDate}</p>
+                  <p className="room-card-meta">Del {displayDate(reservation.startDate)} al {displayDate(reservation.endDate)}</p>
                 )}
+              </div>
+              <div>
                 <p>
                   <span className={`badge badge-${reservation.status}`}>{reservation.status}</span>
                 </p>
@@ -116,19 +119,21 @@ export default function MyReservations() {
                   </p>
                 )}
                 {amenities.length > 0 && (
-                  <div>
+                  <div className="reservation-services">
                     <strong>Servicios:</strong>
                     <ul>
                       {amenities.map((line) => (
                         <li key={line.id}>
-                          {line.amenityName} × {line.quantity} — ${line.totalAmount.toFixed(2)}
+                          {line.amenityName} × {line.quantity}: {formatPrice(line.totalAmount)}
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
-                <p className="room-card-price">Total: ${reservation.total.toFixed(2)}</p>
-                <div className="room-card-footer">
+              </div>
+              <div>
+                <p className="room-card-price">Total: {formatPrice(reservation.total)}</p>
+                <div className="reservation-actions">
                   {reservation.canBeCancelled && editing?.id === reservation.id && (
                     <>
                       <button className="btn btn-small btn-success" onClick={handleSaveEdit} disabled={loading}>
@@ -151,10 +156,10 @@ export default function MyReservations() {
                   )}
                 </div>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
   );
 }

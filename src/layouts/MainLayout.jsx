@@ -14,7 +14,7 @@ const MANAGEMENT_LINKS = [
   { to: '/check-in', label: 'Check-in/out' },
 ];
 
-const navLinkClass = ({ isActive }) => `nav-link nav-link-solid${isActive ? ' active' : ''}`;
+const navLinkClass = ({ isActive }) => `nav-link${isActive ? ' active' : ''}`;
 
 export default function MainLayout() {
   const { user, logout } = useAuth();
@@ -22,6 +22,8 @@ export default function MainLayout() {
   const location = useLocation();
   const isStaff = Boolean(user?.isStaff);
 
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  const navigationTrigger = useRef(null);
   const [managementOpen, setManagementOpen] = useState(false);
   const managementRef = useRef(null);
   const triggerRef = useRef(null);
@@ -67,6 +69,7 @@ export default function MainLayout() {
   };
 
   const handleLogout = () => {
+    setNavigationOpen(false);
     logout();
     navigate('/');
   };
@@ -74,72 +77,97 @@ export default function MainLayout() {
   return (
     <div className="main-layout">
       <header className="navbar">
-        <div className="navbar-container">
-          <Link to="/" className="navbar-brand">
+        <div className="navbar-container" onKeyDown={(event) => {
+          if (event.key !== "Escape" || event.defaultPrevented || !navigationOpen) return;
+          setNavigationOpen(false);
+          navigationTrigger.current?.focus();
+        }}>
+          <Link to="/" className="navbar-brand" onClick={() => setNavigationOpen(false)}>
             <img src={crestLogo} alt="" className="navbar-crest" />
             <h1>Gestión Hotelera</h1>
           </Link>
-          <nav className="navbar-menu">
-            {!isStaff && (
-              <NavLink to="/search" className={navLinkClass}>
-                Buscar Habitaciones
-              </NavLink>
-            )}
+          <button
+            type="button"
+            className="navbar-toggle"
+            ref={navigationTrigger}
+            aria-expanded={navigationOpen}
+            aria-controls="navbar-links"
+            onClick={() => setNavigationOpen((open) => !open)}
+          >
+            Menú
+          </button>
+          <div
+            id="navbar-links"
+            className={navigationOpen ? "navbar-links open" : "navbar-links"}
+            onClick={(event) => {
+              if (event.target.closest("a")) setNavigationOpen(false);
+            }}
+          >
+            <nav className="navbar-menu" aria-label="Navegación principal">
+              {!isStaff && (
+                <NavLink to="/search" className={navLinkClass}>
+                  Buscar Habitaciones
+                </NavLink>
+              )}
 
-            {!isStaff && user && (
-              <NavLink to="/my-reservations" className={navLinkClass}>
-                Mis Reservas
-              </NavLink>
-            )}
+              {!isStaff && user && (
+                <NavLink to="/my-reservations" className={navLinkClass}>
+                  Mis Reservas
+                </NavLink>
+              )}
 
-            {isStaff && (
-              <div
-                className={`nav-dropdown${managementOpen ? ' open' : ''}`}
-                ref={managementRef}
-                onKeyDown={handleManagementKeyDown}
-              >
-                <button
-                  type="button"
-                  ref={triggerRef}
-                  className="nav-link nav-link-solid nav-dropdown-trigger"
-                  onClick={() => setManagementOpen((prev) => !prev)}
-                  aria-expanded={managementOpen}
-                  aria-haspopup="menu"
+              {isStaff && (
+                <div
+                  className={`nav-dropdown${managementOpen ? ' open' : ''}`}
+                  ref={managementRef}
+                  onKeyDown={handleManagementKeyDown}
                 >
-                  Gestión <span className="nav-dropdown-caret">▾</span>
-                </button>
-                <div className="nav-dropdown-menu" role="menu">
-                  {MANAGEMENT_LINKS.map((item) => (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      role="menuitem"
-                      onClick={() => closeManagement()}
-                      className={({ isActive }) => `nav-dropdown-item${isActive ? ' active' : ''}`}
-                    >
-                      {item.label}
-                    </NavLink>
-                  ))}
+                  <button
+                    type="button"
+                    ref={triggerRef}
+                    className="nav-link nav-dropdown-trigger"
+                    onClick={() => setManagementOpen((prev) => !prev)}
+                    aria-expanded={managementOpen}
+                    aria-haspopup="menu"
+                  >
+                    Gestión
+                    <svg className="nav-dropdown-caret" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                  <div className="nav-dropdown-menu" role="menu">
+                    {MANAGEMENT_LINKS.map((item) => (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        role="menuitem"
+                        onClick={() => closeManagement()}
+                        className={({ isActive }) => `nav-dropdown-item${isActive ? ' active' : ''}`}
+                      >
+                        {item.label}
+                      </NavLink>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-          </nav>
-          <div className="navbar-auth">
-            {user ? (
-              <>
-                <span>Hola, {user.username}</span>
-                <button className="nav-link nav-link-solid" onClick={handleLogout}>Cerrar sesión</button>
-              </>
-            ) : (
-              <>
-                <NavLink to="/register" className={navLinkClass}>
-                  Registrarse
-                </NavLink>
-                <NavLink to="/login" className={navLinkClass}>
-                  Iniciar sesión
-                </NavLink>
-              </>
-            )}
+              )}
+            </nav>
+            <div className="navbar-auth">
+              {user ? (
+                <>
+                  <span className="navbar-user">Hola, {user.username}</span>
+                  <button className="nav-link" onClick={handleLogout}>Cerrar sesión</button>
+                </>
+              ) : (
+                <>
+                  <NavLink to="/register" className={navLinkClass}>
+                    Registrarse
+                  </NavLink>
+                  <NavLink to="/login" className={navLinkClass}>
+                    Iniciar sesión
+                  </NavLink>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </header>

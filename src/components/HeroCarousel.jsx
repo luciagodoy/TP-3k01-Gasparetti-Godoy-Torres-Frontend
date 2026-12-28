@@ -4,9 +4,13 @@ export default function HeroCarousel({ images, intervalMs = 6000 }) {
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
-    if (images.length <= 1) return undefined;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (images.length <= 1 || reducedMotion) return undefined;
+    let shown = 0;
     const id = setInterval(() => {
-      setIndex((i) => (i + 1) % images.length);
+      shown += 1;
+      setIndex(shown % images.length);
+      if (shown === images.length) clearInterval(id);
     }, intervalMs);
     return () => clearInterval(id);
   }, [images.length, intervalMs]);

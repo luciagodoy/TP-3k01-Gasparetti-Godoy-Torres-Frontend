@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { pricingRuleService, roomCategoryService } from '../services/resources';
 import { ADJUSTMENT_TYPE, PRICING_RULE_TYPE } from '../models';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const emptyForm = {
@@ -14,12 +17,14 @@ const emptyForm = {
   categoryId: '',
   active: true,
 };
+const REQUIRED = { from: 'Completá desde dónde aplica.', value: 'Completá el valor.' };
 
 // Revenue management: tramos que suben o bajan el precio por noche de una
 // categoría según su ocupación esa noche y con cuánta anticipación reserva el huésped.
 export default function PricingRules() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
@@ -45,11 +50,13 @@ export default function PricingRules() {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+    clearError(name);
     setFormData((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
   };
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
     setShowForm(false);
   };
@@ -58,9 +65,12 @@ export default function PricingRules() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
-    if (formData.from === '' || formData.value === '') {
-      setError('"Desde" y el valor del ajuste son requeridos.');
+    const missing = missingFields(formData, REQUIRED);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
       return;
     }
 
@@ -86,12 +96,14 @@ export default function PricingRules() {
       fetchRules();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
   };
 
   const handleEdit = (rule) => {
+    showErrors();
     setFormData({
       type: rule.type,
       from: rule.from,
@@ -145,44 +157,50 @@ export default function PricingRules() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="rule-type">Mide</label>
-              <select id="rule-type" name="type" value={formData.type} onChange={handleChange}>
-                <option value={PRICING_RULE_TYPE.OCCUPANCY}>Ocupación de la categoría (%)</option>
-                <option value={PRICING_RULE_TYPE.LEAD_TIME}>Antelación (días hasta el check-in)</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label htmlFor="rule-from">Desde ({unit}, inclusive)</label>
-              <input id="rule-from" type="number" min="0" step="1" name="from" value={formData.from} onChange={handleChange} />
-            </div>
-            <div className="form-group">
-              <label htmlFor="rule-to">Hasta ({unit}, sin incluir — vacío = sin tope)</label>
-              <input id="rule-to" type="number" min="0" step="1" name="to" value={formData.to} onChange={handleChange} />
-              {isOccupancy && <p className="field-hint">Para el peldaño más alto dejalo vacío, así incluye el 100%.</p>}
-            </div>
-            <div className="form-group">
-              <label htmlFor="rule-adjustment-type">Tipo de ajuste</label>
-              <select id="rule-adjustment-type" name="adjustmentType" value={formData.adjustmentType} onChange={handleChange}>
-                <option value={ADJUSTMENT_TYPE.PERCENTAGE}>Porcentaje</option>
-                <option value={ADJUSTMENT_TYPE.FIXED}>Monto fijo por noche</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label htmlFor="rule-value">Valor (negativo = descuento)</label>
-              <input id="rule-value" type="number" step="0.01" name="value" value={formData.value} onChange={handleChange} placeholder="Ej: 30 o -10" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="rule-category">Categoría</label>
-              <select id="rule-category" name="categoryId" value={formData.categoryId} onChange={handleChange}>
-                <option value="">Todas las categorías</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>{category.name}</option>
-                ))}
-              </select>
-              <p className="field-hint">Una regla de la categoría tiene prioridad sobre una general del mismo rango.</p>
-            </div>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
+            <FormField
+              id="rule-type" as="select" label="Mide"
+              name="type" value={formData.type} onChange={handleChange}
+              error={errors.type}
+            >
+              <option value={PRICING_RULE_TYPE.OCCUPANCY}>Ocupación de la categoría (%)</option>
+              <option value={PRICING_RULE_TYPE.LEAD_TIME}>Antelación (días hasta el check-in)</option>
+            </FormField>
+            <FormField
+              id="rule-from" label={`Desde (${unit}, inclusive)`}
+              type="number" min="0" step="1" name="from" value={formData.from} onChange={handleChange}
+              error={errors.from}
+            />
+            <FormField
+              id="rule-to" label={`Hasta (${unit}, sin incluir — vacío = sin tope)`}
+              type="number" min="0" step="1" name="to" value={formData.to} onChange={handleChange}
+              error={errors.to}
+              hint={isOccupancy && 'Para el peldaño más alto dejalo vacío, así incluye el 100%.'}
+            />
+            <FormField
+              id="rule-adjustment-type" as="select" label="Tipo de ajuste"
+              name="adjustmentType" value={formData.adjustmentType} onChange={handleChange}
+              error={errors.adjustmentType}
+            >
+              <option value={ADJUSTMENT_TYPE.PERCENTAGE}>Porcentaje</option>
+              <option value={ADJUSTMENT_TYPE.FIXED}>Monto fijo por noche</option>
+            </FormField>
+            <FormField
+              id="rule-value" label="Valor (negativo = descuento)"
+              type="number" step="0.01" name="value" value={formData.value} onChange={handleChange} placeholder="Ej: 30 o -10"
+              error={errors.value}
+            />
+            <FormField
+              id="rule-category" as="select" label="Categoría"
+              name="categoryId" value={formData.categoryId} onChange={handleChange}
+              error={errors.categoryId}
+              hint="Una regla de la categoría tiene prioridad sobre una general del mismo rango."
+            >
+              <option value="">Todas las categorías</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>{category.name}</option>
+              ))}
+            </FormField>
             <div className="form-group form-group-inline">
               <input id="rule-active" type="checkbox" name="active" checked={formData.active} onChange={handleChange} />
               <label htmlFor="rule-active">Activa</label>
@@ -205,7 +223,7 @@ export default function PricingRules() {
             </select>
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Mide</th>
@@ -242,7 +260,7 @@ export default function PricingRules() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {filteredRules.length === 0 && <p>No hay reglas: todas las noches se cobran al precio base de su categoría.</p>}
 
         {selected && (

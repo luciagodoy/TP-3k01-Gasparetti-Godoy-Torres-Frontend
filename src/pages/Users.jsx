@@ -1,17 +1,23 @@
 import { useState } from 'react';
 import { userService } from '../services/resources';
 import { ROLES } from '../models';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
 import { useAuth } from '../context/useAuth';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const emptyForm = { username: '', email: '', password: '', role: ROLES.GUEST };
+const REQUIRED = { username: 'Completá el usuario.', email: 'Completá el email.' };
+const REQUIRED_TO_CREATE = { ...REQUIRED, password: 'Completá la contraseña.' };
 
 export default function Users() {
   const { user: currentUser } = useAuth();
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
@@ -32,11 +38,13 @@ export default function Users() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    clearError(name);
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
     setShowForm(false);
   };
@@ -45,12 +53,15 @@ export default function Users() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
+    const missing = missingFields(formData, editingId ? REQUIRED : REQUIRED_TO_CREATE);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
+      return;
+    }
     if (editingId) {
-      if (!formData.username.trim() || !formData.email.trim()) {
-        setError('Usuario y email son requeridos.');
-        return;
-      }
       setLoading(true);
       try {
         await userService.update(editingId, {
@@ -65,14 +76,10 @@ export default function Users() {
         fetchUsers();
       } catch (err) {
         setError(err.message);
+        showErrors(err.fields);
       } finally {
         setLoading(false);
       }
-      return;
-    }
-
-    if (!formData.username.trim() || !formData.email.trim() || !formData.password) {
-      setError('Usuario, email y contraseña son requeridos.');
       return;
     }
 
@@ -89,12 +96,14 @@ export default function Users() {
       fetchUsers();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
   };
 
   const handleEdit = (user) => {
+    showErrors();
     setFormData({ username: user.username, email: user.email, password: '', role: user.role });
     setEditingId(user.id);
     setShowForm(true);
@@ -137,27 +146,31 @@ export default function Users() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="user-username">Usuario</label>
-              <input id="user-username" type="text" name="username" value={formData.username} onChange={handleChange} placeholder="Nombre de usuario" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="user-email">Email</label>
-              <input id="user-email" type="email" name="email" value={formData.email} onChange={handleChange} placeholder="usuario@example.com" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="user-password">{editingId ? 'Nueva contraseña (opcional)' : 'Contraseña'}</label>
-              <input id="user-password" type="password" name="password" value={formData.password} onChange={handleChange} placeholder={editingId ? 'Dejar en blanco para no cambiarla' : 'Contraseña'} />
-            </div>
-            <div className="form-group">
-              <label htmlFor="user-role">Rol</label>
-              <select id="user-role" name="role" value={formData.role} onChange={handleChange}>
-                <option value={ROLES.GUEST}>Huésped</option>
-                <option value={ROLES.EMPLOYEE}>Empleado</option>
-                <option value={ROLES.ADMIN}>Admin</option>
-              </select>
-            </div>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
+            <FormField
+              id="user-username" label="Usuario"
+              type="text" name="username" value={formData.username} onChange={handleChange} placeholder="Nombre de usuario"
+              error={errors.username}
+            />
+            <FormField
+              id="user-email" label="Email"
+              type="email" name="email" value={formData.email} onChange={handleChange} placeholder="usuario@example.com"
+              error={errors.email}
+            />
+            <FormField
+              id="user-password" label={editingId ? 'Nueva contraseña (opcional)' : 'Contraseña'}
+              type="password" name="password" value={formData.password} onChange={handleChange} placeholder={editingId ? 'Dejar en blanco para no cambiarla' : 'Contraseña'}
+              error={errors.password}
+            />
+            <FormField
+              id="user-role" as="select" label="Rol"
+              name="role" value={formData.role} onChange={handleChange}
+              error={errors.role}
+            >
+              <option value={ROLES.GUEST}>Huésped</option>
+              <option value={ROLES.EMPLOYEE}>Empleado</option>
+              <option value={ROLES.ADMIN}>Admin</option>
+            </FormField>
             <button type="submit" className="btn btn-success" disabled={loading}>
               {loading ? 'Guardando...' : editingId ? 'Actualizar' : 'Guardar'}
             </button>
@@ -178,7 +191,7 @@ export default function Users() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Usuario</th>
@@ -215,7 +228,7 @@ export default function Users() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">

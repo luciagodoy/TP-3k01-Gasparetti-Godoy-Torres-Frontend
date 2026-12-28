@@ -210,6 +210,11 @@ import { roomService } from './services/resources';
 const { data, loading, error, refetch } = useQuery('/rooms', () => roomService.list());
 ```
 
+Los formularios marcan cada campo inválido con `FormField` (sirve para `input`, `select`,
+`textarea` y `DateInput`) y el hook `useFieldErrors`, que además enfoca el primero. Los mensajes
+salen de `err.fields`, que es lo que responde la API; antes de enviar sólo se controla que no
+falten los obligatorios.
+
 ## ⚙️ Integración continua
 
 Cada push y pull request a `main` corre en GitHub Actions (`.github/workflows/ci.yml`):

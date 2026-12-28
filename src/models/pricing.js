@@ -1,11 +1,12 @@
 import BaseModel, { toNumber } from './BaseModel';
 import { RoomCategory } from './lodging';
 import { ADJUSTMENT_TYPE, PRICING_RULE_TYPE } from './types';
+import { formatPrice } from '../utils/currency';
 
 const formatAdjustment = (adjustmentType, value) => {
   const sign = value > 0 ? '+' : value < 0 ? '-' : '';
   const amount = Math.abs(value);
-  return adjustmentType === ADJUSTMENT_TYPE.PERCENTAGE ? `${sign}${amount}%` : `${sign}$${amount.toFixed(2)} por noche`;
+  return adjustmentType === ADJUSTMENT_TYPE.PERCENTAGE ? `${sign}${amount}%` : `${sign}${formatPrice(amount)} por noche`;
 };
 export class PricingRule extends BaseModel {
   constructor({ id, type, from, to, adjustmentType, value, active, categoryId, category }) {
@@ -61,7 +62,7 @@ export class NightQuote extends BaseModel {
     return [
       this.occupancyAdjustment && `ocupación ${formatAdjustment(this.occupancyAdjustment.adjustmentType, toNumber(this.occupancyAdjustment.value))}`,
       this.leadTimeAdjustment && `antelación ${formatAdjustment(this.leadTimeAdjustment.adjustmentType, toNumber(this.leadTimeAdjustment.value))}`,
-    ].filter(Boolean).join(' · ');
+    ].filter(Boolean).join(', ');
   }
 }
 export class Quote extends BaseModel {

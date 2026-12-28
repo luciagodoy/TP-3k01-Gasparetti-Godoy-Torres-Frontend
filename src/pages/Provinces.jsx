@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { provinceService } from '../services/resources';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const emptyForm = { name: '' };
+const REQUIRED = { name: 'Completá el nombre.' };
 
 export default function Provinces() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
@@ -27,11 +32,13 @@ export default function Provinces() {
   );
 
   const handleChange = (e) => {
+    clearError('name');
     setFormData({ name: e.target.value });
   };
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
     setShowForm(false);
   };
@@ -40,9 +47,12 @@ export default function Provinces() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
-    if (!formData.name.trim()) {
-      setError('El nombre es requerido.');
+    const missing = missingFields(formData, REQUIRED);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
       return;
     }
 
@@ -60,12 +70,14 @@ export default function Provinces() {
       fetchProvinces();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
   };
 
   const handleEdit = (province) => {
+    showErrors();
     setFormData({ name: province.name });
     setEditingId(province.id);
     setShowForm(true);
@@ -104,11 +116,12 @@ export default function Provinces() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="province-name">Nombre</label>
-              <input id="province-name" type="text" value={formData.name} onChange={handleChange} placeholder="Ej: Córdoba" />
-            </div>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
+            <FormField
+              id="province-name" label="Nombre"
+              name="name" type="text" value={formData.name} onChange={handleChange} placeholder="Ej: Córdoba"
+              error={errors.name}
+            />
             <button type="submit" className="btn btn-success" disabled={loading}>
               {loading ? 'Guardando...' : editingId ? 'Actualizar' : 'Guardar'}
             </button>
@@ -129,7 +142,7 @@ export default function Provinces() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -160,7 +173,7 @@ export default function Provinces() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">

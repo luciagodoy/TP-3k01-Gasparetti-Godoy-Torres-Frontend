@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { amenityQuotaService, amenityService } from '../services/resources';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const emptyForm = { quantity: 1, amenityId: '' };
+const REQUIRED = { amenityId: 'Elegí un servicio.', quantity: 'Completá la cantidad.' };
 
 export default function AmenityQuotas() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
@@ -34,11 +39,13 @@ export default function AmenityQuotas() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: name === 'quantity' ? Number(value) : value }));
+    clearError(name);
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
     setShowForm(false);
   };
@@ -47,15 +54,18 @@ export default function AmenityQuotas() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
-    if (!formData.quantity || !formData.amenityId) {
-      setError('Cantidad y servicio son requeridos.');
+    const missing = missingFields(formData, REQUIRED);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
       return;
     }
 
     setLoading(true);
     try {
-      const payload = { quantity: formData.quantity, amenityId: Number(formData.amenityId) };
+      const payload = { quantity: Number(formData.quantity), amenityId: Number(formData.amenityId) };
       if (editingId) {
         await amenityQuotaService.update(editingId, payload);
         setMessage('Cupo actualizado correctamente.');
@@ -67,12 +77,14 @@ export default function AmenityQuotas() {
       fetchQuotas();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
   };
 
   const handleEdit = (quota) => {
+    showErrors();
     setFormData({ quantity: quota.quantity, amenityId: quota.amenityId ?? quota.amenity?.id ?? '' });
     setEditingId(quota.id);
     setShowForm(true);
@@ -111,20 +123,22 @@ export default function AmenityQuotas() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="quota-amenity">Servicio</label>
-              <select id="quota-amenity" name="amenityId" value={formData.amenityId} onChange={handleChange}>
-                <option value="">Seleccionar servicio</option>
-                {amenities.map((amenity) => (
-                  <option key={amenity.id} value={amenity.id}>{amenity.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="form-group">
-              <label htmlFor="quota-quantity">Cantidad total</label>
-              <input id="quota-quantity" type="number" name="quantity" min="1" value={formData.quantity} onChange={handleChange} />
-            </div>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
+            <FormField
+              id="quota-amenity" as="select" label="Servicio"
+              name="amenityId" value={formData.amenityId} onChange={handleChange}
+              error={errors.amenityId}
+            >
+              <option value="">Seleccionar servicio</option>
+              {amenities.map((amenity) => (
+                <option key={amenity.id} value={amenity.id}>{amenity.name}</option>
+              ))}
+            </FormField>
+            <FormField
+              id="quota-quantity" label="Cantidad total"
+              type="number" name="quantity" min="1" value={formData.quantity} onChange={handleChange}
+              error={errors.quantity}
+            />
             {editingId && (
               <p className="field-hint">
                 Al cambiar la cantidad, la disponibilidad se ajusta proporcionalmente (no se puede bajar por debajo de lo ya consumido).
@@ -150,7 +164,7 @@ export default function AmenityQuotas() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -185,7 +199,7 @@ export default function AmenityQuotas() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">

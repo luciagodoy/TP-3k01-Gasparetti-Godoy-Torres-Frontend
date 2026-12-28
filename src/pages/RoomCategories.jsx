@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import { roomCategoryService } from '../services/resources';
 import { useAuth } from '../context/useAuth';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const emptyForm = { name: '', description: '', capacity: 1, imageUrls: '', pricePerNight: '' };
+const REQUIRED = { name: 'Completá la denominación.', capacity: 'Completá la capacidad.' };
 
 // Página pública: cualquiera puede ver las categorías; el personal además puede
 // editarlas (POST/PUT/DELETE /room-categories son auth.staff en el backend).
@@ -13,6 +18,7 @@ export default function RoomCategories() {
   const { user } = useAuth();
   const canEdit = Boolean(user?.isStaff);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
@@ -27,11 +33,13 @@ export default function RoomCategories() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: name === 'capacity' ? Number(value) : value }));
+    clearError(name);
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
   };
 
@@ -39,9 +47,12 @@ export default function RoomCategories() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
-    if (!formData.name.trim() || !formData.capacity) {
-      setError('Denominación y capacidad de personas son requeridas.');
+    const missing = missingFields(formData, REQUIRED);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
       return;
     }
 
@@ -50,7 +61,7 @@ export default function RoomCategories() {
       const payload = {
         name: formData.name.trim(),
         description: formData.description.trim() || null,
-        capacity: formData.capacity,
+        capacity: Number(formData.capacity),
         imageUrls: formData.imageUrls.split('\n').map((url) => url.trim()).filter(Boolean),
         pricePerNight: parseFloat(formData.pricePerNight) || 0,
       };
@@ -65,12 +76,14 @@ export default function RoomCategories() {
       fetchCategories();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
   };
 
   const handleEdit = (category) => {
+    showErrors();
     setFormData({
       name: category.name,
       description: category.description || '',
@@ -109,40 +122,32 @@ export default function RoomCategories() {
 
       {canEdit && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="category-name">Denominación</label>
-              <input id="category-name" type="text" name="name" value={formData.name} onChange={handleChange} placeholder="Ej: Estándar" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="category-description">Descripción</label>
-              <textarea
-                id="category-description"
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                placeholder="Descripción breve de la categoría"
-              ></textarea>
-            </div>
-            <div className="form-group">
-              <label htmlFor="category-capacity">Capacidad de personas</label>
-              <input id="category-capacity" type="number" name="capacity" min="1" value={formData.capacity} onChange={handleChange} />
-            </div>
-            <div className="form-group">
-              <label htmlFor="category-images">URLs de imágenes (una por línea)</label>
-              <textarea
-                id="category-images"
-                name="imageUrls"
-                value={formData.imageUrls}
-                onChange={handleChange}
-                placeholder={'https://...\nhttps://...'}
-                rows={4}
-              ></textarea>
-            </div>
-            <div className="form-group">
-              <label htmlFor="category-price">Precio por noche</label>
-              <input id="category-price" type="number" step="0.01" name="pricePerNight" value={formData.pricePerNight} onChange={handleChange} placeholder="0.00" />
-            </div>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
+            <FormField
+              id="category-name" label="Denominación"
+              type="text" name="name" value={formData.name} onChange={handleChange} placeholder="Ej: Estándar"
+              error={errors.name}
+            />
+            <FormField
+              id="category-description" as="textarea" label="Descripción"
+              name="description" value={formData.description} onChange={handleChange} placeholder="Descripción breve de la categoría"
+              error={errors.description}
+            />
+            <FormField
+              id="category-capacity" label="Capacidad de personas"
+              type="number" name="capacity" min="1" value={formData.capacity} onChange={handleChange}
+              error={errors.capacity}
+            />
+            <FormField
+              id="category-images" as="textarea" label="URLs de imágenes (una por línea)"
+              name="imageUrls" value={formData.imageUrls} onChange={handleChange} placeholder={'https://...\nhttps://...'} rows={4}
+              error={errors.imageUrls}
+            />
+            <FormField
+              id="category-price" label="Precio por noche"
+              type="number" step="0.01" name="pricePerNight" value={formData.pricePerNight} onChange={handleChange} placeholder="0.00"
+              error={errors.pricePerNight}
+            />
             <button type="submit" className="btn btn-success" disabled={loading}>
               {loading ? 'Guardando...' : editingId ? 'Actualizar categoría' : 'Guardar categoría'}
             </button>
@@ -157,7 +162,7 @@ export default function RoomCategories() {
 
       <div className="list-container">
         <h3>Categorías</h3>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -180,7 +185,7 @@ export default function RoomCategories() {
                 <td>{category.name}</td>
                 <td>{category.description || '-'}</td>
                 <td>{category.capacity}</td>
-                <td>${(category.pricePerNight ?? 0).toFixed(2)}</td>
+                <td>{formatPrice(category.pricePerNight)}</td>
                 <td>
                   {category.imageUrls.length ? (
                     <div className="table-thumbnail">
@@ -207,7 +212,7 @@ export default function RoomCategories() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">
@@ -215,7 +220,7 @@ export default function RoomCategories() {
             <p><strong>Denominación:</strong> {selected.name}</p>
             <p><strong>Descripción:</strong> {selected.description || '-'}</p>
             <p><strong>Capacidad:</strong> hasta {selected.capacity} personas</p>
-            <p><strong>Precio por noche:</strong> ${(selected.pricePerNight ?? 0).toFixed(2)}</p>
+            <p><strong>Precio por noche:</strong> {formatPrice(selected.pricePerNight)}</p>
             <p><strong>Imágenes:</strong> {selected.imageUrls.length}</p>
             <button className="btn btn-secondary" onClick={() => setSelected(null)}>Cerrar detalle</button>
           </div>

@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { roomCategoryService, roomService } from '../services/resources';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
 import DateInput from '../components/DateInput';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 const ROOM_STATUS_OPTIONS = [
   { value: 'disponible', label: 'Disponible' },
@@ -11,12 +15,15 @@ const ROOM_STATUS_OPTIONS = [
 ];
 
 const emptyForm = { number: '', floor: '', categoryId: '', status: 'disponible' };
+const REQUIRED = { number: 'Completá el número.', floor: 'Completá el piso.', categoryId: 'Elegí una categoría.' };
 const emptyFilters = { categoryId: '', people: '', startDate: '', endDate: '' };
 
 export default function Rooms() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(emptyForm);
+  const [savedStatus, setSavedStatus] = useState(null);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -54,8 +61,14 @@ export default function Rooms() {
     return matchesSearch && matchesStatus;
   });
 
+  // "Ocupada" la ponen y la sacan el check-in y el check-out: a mano sólo se muestra si la
+  // habitación ya lo está, para poder editar sus otros campos.
+  const isOccupied = savedStatus === 'ocupada';
+  const statusOptions = ROOM_STATUS_OPTIONS.filter((option) => option.value !== 'ocupada' || isOccupied);
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
+    clearError(name);
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -66,6 +79,8 @@ export default function Rooms() {
 
   const resetForm = () => {
     setFormData(emptyForm);
+    setSavedStatus(null);
+    showErrors();
     setEditingId(null);
     setShowForm(false);
   };
@@ -74,9 +89,12 @@ export default function Rooms() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
-    if (!formData.number || formData.floor === '' || !formData.categoryId) {
-      setError('Completa todos los campos requeridos.');
+    const missing = missingFields(formData, REQUIRED);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
       return;
     }
 
@@ -99,18 +117,21 @@ export default function Rooms() {
       fetchRooms();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
   };
 
   const handleEdit = (room) => {
+    showErrors();
     setFormData({
       number: room.number,
       floor: room.floor,
       categoryId: room.categoryId,
       status: room.status,
     });
+    setSavedStatus(room.status);
     setEditingId(room.id);
     setShowForm(true);
     setMessage(null);
@@ -148,34 +169,39 @@ export default function Rooms() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="room-number">Número de Habitación</label>
-              <input id="room-number" type="number" name="number" value={formData.number} onChange={handleInputChange} placeholder="Ej: 101" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="room-floor">Piso</label>
-              <input id="room-floor" type="number" name="floor" value={formData.floor} onChange={handleInputChange} placeholder="Ej: 1" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="room-category">Categoría</label>
-              <select id="room-category" name="categoryId" value={formData.categoryId} onChange={handleInputChange}>
-                <option value="">Seleccionar categoría</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name} (hasta {category.capacity} personas)
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="form-group">
-              <label htmlFor="room-status">Estado</label>
-              <select id="room-status" name="status" value={formData.status} onChange={handleInputChange}>
-                {ROOM_STATUS_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </div>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
+            <FormField
+              id="room-number" label="Número de Habitación"
+              type="number" name="number" value={formData.number} onChange={handleInputChange} placeholder="Ej: 101"
+              error={errors.number}
+            />
+            <FormField
+              id="room-floor" label="Piso"
+              type="number" name="floor" value={formData.floor} onChange={handleInputChange} placeholder="Ej: 1"
+              error={errors.floor}
+            />
+            <FormField
+              id="room-category" as="select" label="Categoría"
+              name="categoryId" value={formData.categoryId} onChange={handleInputChange}
+              error={errors.categoryId}
+            >
+              <option value="">Seleccionar categoría</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name} (hasta {category.capacity} personas)
+                </option>
+              ))}
+            </FormField>
+            <FormField
+              id="room-status" as="select" label="Estado"
+              name="status" value={formData.status} onChange={handleInputChange}
+              error={errors.status}
+              hint={isOccupied ? 'Se libera al hacer el check-out.' : 'Pasa a ocupada al hacer el check-in de una reserva.'}
+            >
+              {statusOptions.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </FormField>
             <button type="submit" className="btn btn-success" disabled={loading}>
               {loading ? 'Guardando...' : editingId ? 'Actualizar' : 'Guardar'}
             </button>
@@ -233,7 +259,7 @@ export default function Rooms() {
             <p className="field-hint">Elegí las dos fechas para filtrar por disponibilidad.</p>
           )}
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Número</th>
@@ -254,7 +280,7 @@ export default function Rooms() {
                 <td>{room.number}</td>
                 <td>{room.floor}</td>
                 <td>{room.category ? room.category.name : room.categoryId}</td>
-                <td>{room.category ? `$${room.category.pricePerNight.toFixed(2)}` : '-'}</td>
+                <td>{room.category ? `${formatPrice(room.category.pricePerNight)}` : '-'}</td>
                 <td><span className={`badge badge-${room.status}`}>{room.status}</span></td>
                 <td>
                   <button className="btn btn-small" onClick={(e) => { e.stopPropagation(); setSelected(room); }}>
@@ -273,7 +299,7 @@ export default function Rooms() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {selected && (
           <div className="details-card">
             <h4>Detalle de la habitación seleccionada</h4>
@@ -283,7 +309,7 @@ export default function Rooms() {
             <p><strong>Categoría:</strong> {selected.category?.name || selected.categoryId}</p>
             <p><strong>Estado:</strong> {selected.status}</p>
             <p><strong>Capacidad:</strong> {selected.category?.capacity ?? '-'}</p>
-            <p><strong>Precio por noche:</strong> {selected.category ? `$${selected.category.pricePerNight.toFixed(2)}` : '-'}</p>
+            <p><strong>Precio por noche:</strong> {selected.category ? `${formatPrice(selected.category.pricePerNight)}` : '-'}</p>
             <button className="btn btn-secondary" onClick={() => setSelected(null)}>
               Cerrar detalle
             </button>

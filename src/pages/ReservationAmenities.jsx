@@ -1,14 +1,21 @@
 import { useState } from 'react';
 import { amenityQuotaService, reservationService, reservationAmenityService } from '../services/resources';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const emptyForm = { reservationId: '', quotaId: '', quantity: 1, unitPrice: '' };
+const REQUIRED = { quantity: 'Completá la cantidad.', unitPrice: 'Completá el precio unitario.' };
+const REQUIRED_TO_CREATE = { reservationId: 'Elegí una reserva.', quotaId: 'Elegí un cupo.', ...REQUIRED };
 
 export default function ReservationAmenities() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
@@ -41,11 +48,13 @@ export default function ReservationAmenities() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: name === 'quantity' ? Number(value) : value }));
+    clearError(name);
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
     setShowForm(false);
   };
@@ -54,16 +63,19 @@ export default function ReservationAmenities() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
+    const missing = missingFields(formData, editingId ? REQUIRED : REQUIRED_TO_CREATE);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
+      return;
+    }
     if (editingId) {
-      if (!formData.quantity || !formData.unitPrice) {
-        setError('Cantidad y precio unitario son requeridos.');
-        return;
-      }
       setLoading(true);
       try {
         await reservationAmenityService.update(editingId, {
-          quantity: formData.quantity,
+          quantity: Number(formData.quantity),
           unitPrice: parseFloat(formData.unitPrice),
         });
         setMessage('Consumo actualizado correctamente.');
@@ -71,14 +83,10 @@ export default function ReservationAmenities() {
         fetchConsumptions();
       } catch (err) {
         setError(err.message);
+        showErrors(err.fields);
       } finally {
         setLoading(false);
       }
-      return;
-    }
-
-    if (!formData.reservationId || !formData.quotaId || !formData.quantity || !formData.unitPrice) {
-      setError('Reserva, cupo, cantidad y precio unitario son requeridos.');
       return;
     }
 
@@ -87,7 +95,7 @@ export default function ReservationAmenities() {
       await reservationAmenityService.create({
         reservationId: Number(formData.reservationId),
         quotaId: Number(formData.quotaId),
-        quantity: formData.quantity,
+        quantity: Number(formData.quantity),
         unitPrice: parseFloat(formData.unitPrice),
       });
       setMessage('Consumo registrado correctamente.');
@@ -95,12 +103,14 @@ export default function ReservationAmenities() {
       fetchConsumptions();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
   };
 
   const handleEdit = (consumption) => {
+    showErrors();
     setFormData({
       reservationId: consumption.reservationId,
       quotaId: consumption.quotaId,
@@ -155,38 +165,42 @@ export default function ReservationAmenities() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
             {!editingId && (
               <>
-                <div className="form-group">
-                  <label htmlFor="consumption-reservation">Reserva</label>
-                  <select id="consumption-reservation" name="reservationId" value={formData.reservationId} onChange={handleChange}>
-                    <option value="">Seleccionar reserva</option>
-                    {reservations.map((reservation) => (
-                      <option key={reservation.id} value={reservation.id}>{reservationLabel(reservation)}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label htmlFor="consumption-quota">Cupo</label>
-                  <select id="consumption-quota" name="quotaId" value={formData.quotaId} onChange={handleChange}>
-                    <option value="">Seleccionar cupo</option>
-                    {quotas.map((quota) => (
-                      <option key={quota.id} value={quota.id}>{quotaLabel(quota)}</option>
-                    ))}
-                  </select>
-                </div>
+                <FormField
+                  id="consumption-reservation" as="select" label="Reserva"
+                  name="reservationId" value={formData.reservationId} onChange={handleChange}
+                  error={errors.reservationId}
+                >
+                  <option value="">Seleccionar reserva</option>
+                  {reservations.map((reservation) => (
+                    <option key={reservation.id} value={reservation.id}>{reservationLabel(reservation)}</option>
+                  ))}
+                </FormField>
+                <FormField
+                  id="consumption-quota" as="select" label="Cupo"
+                  name="quotaId" value={formData.quotaId} onChange={handleChange}
+                  error={errors.quotaId}
+                >
+                  <option value="">Seleccionar cupo</option>
+                  {quotas.map((quota) => (
+                    <option key={quota.id} value={quota.id}>{quotaLabel(quota)}</option>
+                  ))}
+                </FormField>
               </>
             )}
-            <div className="form-group">
-              <label htmlFor="consumption-quantity">Cantidad por día</label>
-              <input id="consumption-quantity" type="number" name="quantity" min="1" value={formData.quantity} onChange={handleChange} />
-              <p className="field-hint">El total se calcula como cantidad × precio unitario × noches de la reserva.</p>
-            </div>
-            <div className="form-group">
-              <label htmlFor="consumption-unit-price">Precio unitario</label>
-              <input id="consumption-unit-price" type="number" step="0.01" name="unitPrice" value={formData.unitPrice} onChange={handleChange} placeholder="0.00" />
-            </div>
+            <FormField
+              id="consumption-quantity" label="Cantidad por día"
+              type="number" name="quantity" min="1" value={formData.quantity} onChange={handleChange}
+              error={errors.quantity}
+              hint="El total se calcula como cantidad × precio unitario × noches de la reserva."
+            />
+            <FormField
+              id="consumption-unit-price" label="Precio unitario"
+              type="number" step="0.01" name="unitPrice" value={formData.unitPrice} onChange={handleChange} placeholder="0.00"
+              error={errors.unitPrice}
+            />
             <button type="submit" className="btn btn-success" disabled={loading}>
               {loading ? 'Guardando...' : editingId ? 'Actualizar' : 'Guardar'}
             </button>
@@ -207,7 +221,7 @@ export default function ReservationAmenities() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Reserva</th>
@@ -228,8 +242,8 @@ export default function ReservationAmenities() {
                 <td>#{consumption.reservationId}</td>
                 <td>{consumption.amenityName || '-'}</td>
                 <td>{consumption.quantity}</td>
-                <td>${consumption.unitPrice.toFixed(2)}</td>
-                <td>${consumption.totalAmount.toFixed(2)}</td>
+                <td>{formatPrice(consumption.unitPrice)}</td>
+                <td>{formatPrice(consumption.totalAmount)}</td>
                 <td>
                   <button className="btn btn-small" onClick={(e) => { e.stopPropagation(); setSelected(consumption); }}>
                     Ver detalle
@@ -244,7 +258,7 @@ export default function ReservationAmenities() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">
@@ -252,8 +266,8 @@ export default function ReservationAmenities() {
             <p><strong>Reserva:</strong> #{selected.reservationId}</p>
             <p><strong>Servicio:</strong> {selected.amenityName || '-'}</p>
             <p><strong>Cantidad por día:</strong> {selected.quantity}</p>
-            <p><strong>Precio unitario:</strong> ${selected.unitPrice.toFixed(2)}</p>
-            <p><strong>Total:</strong> ${selected.totalAmount.toFixed(2)}</p>
+            <p><strong>Precio unitario:</strong> {formatPrice(selected.unitPrice)}</p>
+            <p><strong>Total:</strong> {formatPrice(selected.totalAmount)}</p>
             <button className="btn btn-secondary" onClick={() => setSelected(null)}>Cerrar detalle</button>
           </div>
         )}

@@ -26,21 +26,38 @@ export function FieldError({ id, children }) {
 
 // Campo de formulario con su label y su mensaje de error. Con error, el campo se marca con
 // borde rojo, aria-invalid y aria-describedby, para que el lector de pantalla lea el mensaje.
+// `as` elige el control: 'input' (por defecto), 'select', 'textarea' o un componente que reciba
+// `invalid` y `describedBy`, como DateInput.
 // `invalid` marca el campo sin mensaje propio, y `describedBy` apunta a un mensaje compartido
-// (p. ej. "usuario o contraseña incorrectos" vale para los dos campos del login).
-export default function FormField({ id, label, error, hint, invalid = false, describedBy: sharedMessageId, ...inputProps }) {
+// (p. ej. "usuario o contraseña incorrectos" vale para los dos campos del login). `noteId` apunta
+// a un texto que explica el campo siempre, tenga error o no.
+export default function FormField({
+  as: Control = 'input',
+  id,
+  label,
+  error,
+  hint,
+  invalid = false,
+  describedBy: sharedMessageId,
+  noteId,
+  ...controlProps
+}) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const errorId = `${inputId}-error`;
   const hintId = `${inputId}-hint`;
   const isInvalid = invalid || Boolean(error);
   const describedBy =
-    [error && errorId, hint && !error && hintId, isInvalid && sharedMessageId].filter(Boolean).join(' ') || undefined;
+    [error && errorId, hint && !error && hintId, isInvalid && sharedMessageId, noteId].filter(Boolean).join(' ') || undefined;
+  const status =
+    typeof Control === 'string'
+      ? { 'aria-invalid': isInvalid, 'aria-describedby': describedBy }
+      : { invalid: isInvalid, describedBy };
 
   return (
     <div className={`form-group${isInvalid ? ' has-error' : ''}`}>
       <label htmlFor={inputId}>{label}</label>
-      <input id={inputId} aria-invalid={isInvalid} aria-describedby={describedBy} {...inputProps} />
+      <Control id={inputId} {...status} {...controlProps} />
       {hint && !error && (
         <p id={hintId} className="field-hint">
           {hint}

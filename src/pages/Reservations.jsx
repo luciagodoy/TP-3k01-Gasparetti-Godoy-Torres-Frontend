@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { guestService, reservationService, roomService } from '../services/resources';
 import { RESERVATION_STATUS, Reservation } from '../models';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
 import { addDays, hotelToday } from '../utils/hotelDate';
 import DateInput from '../components/DateInput';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const STATUS_OPTIONS = [
@@ -15,12 +19,19 @@ const STATUS_OPTIONS = [
 ];
 
 const emptyForm = { roomId: '', guestId: '', startDate: '', endDate: '', totalAmount: '' };
+const REQUIRED = {
+  roomId: 'Elegí una habitación.',
+  guestId: 'Elegí un huésped.',
+  startDate: 'Elegí la fecha de inicio.',
+  endDate: 'Elegí la fecha de fin.',
+};
 const IN_STAY_HINT_ID = 'reservation-in-stay-hint';
 const laterDate = (a, b) => (a > b ? a : b);
 
 export default function Reservations() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -82,8 +93,16 @@ export default function Reservations() {
     ? laterDate(addDays(formData.startDate, 1), hotelToday())
     : formData.startDate || undefined;
 
+  let amountHint = 'Si lo dejás vacío se cobra la tarifa del día según ocupación y antelación.';
+  if (editingId) {
+    amountHint = nightlyRate !== null
+      ? `Si cambiás las fechas, el monto se recalcula con la tarifa pactada (${formatPrice(nightlyRate)} por noche). Podés corregirlo a mano.`
+      : 'Si cambiás las fechas, revisá el monto.';
+  }
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
+    clearError(name);
     if (name === 'totalAmount') setAmountTouched(true);
     setFormData((prev) => {
       const next = { ...prev, [name]: value };
@@ -98,12 +117,14 @@ export default function Reservations() {
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
     setAmountTouched(false);
     setShowForm(false);
   };
 
   const handleEdit = (reservation) => {
+    showErrors();
     setFormData({
       roomId: reservation.roomId,
       guestId: reservation.guestId,
@@ -122,13 +143,17 @@ export default function Reservations() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
-    if (!formData.roomId || !formData.guestId || !formData.startDate || !formData.endDate) {
-      setError('Completa todos los campos requeridos.');
+    const missing = missingFields(formData, REQUIRED);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
       return;
     }
     if (editingInStay && formData.endDate < minEndDate) {
-      setError('La estadía está en curso: la salida no puede ser anterior a hoy.');
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors({ endDate: 'La estadía está en curso: la salida no puede ser anterior a hoy.' });
       return;
     }
 
@@ -160,6 +185,7 @@ export default function Reservations() {
       fetchReservations();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
@@ -213,62 +239,55 @@ export default function Reservations() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmitReservation}>
+          <form ref={formRef} onSubmit={handleSubmitReservation} noValidate>
             {editingInStay && (
               <p id={IN_STAY_HINT_ID} className="field-hint">
                 La estadía está en curso: sólo se puede cambiar la fecha de salida. Para mover al huésped de habitación,
                 hacé el check-out y creá una reserva nueva.
               </p>
             )}
-            <div className="form-group">
-              <label htmlFor="reservation-room">Habitación</label>
-              <select id="reservation-room" name="roomId" value={formData.roomId} onChange={handleInputChange} disabled={editingInStay} aria-describedby={editingInStay ? IN_STAY_HINT_ID : undefined}>
-                <option value="">Seleccionar habitación</option>
-                {rooms.map((room) => (
-                  <option key={room.id} value={room.id}>
-                    {room.number} {room.category ? `- ${room.category.name}` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="form-group">
-              <label htmlFor="reservation-guest">Huésped</label>
-              <select id="reservation-guest" name="guestId" value={formData.guestId} onChange={handleInputChange} disabled={Boolean(editingId)}>
-                <option value="">Seleccionar huésped</option>
-                {guests.map((guest) => (
-                  <option key={guest.id} value={guest.id}>
-                    {guest.user?.username} ({guest.documentNumber})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="form-group">
-              <label htmlFor="reservation-start">Fecha de Inicio</label>
-              <DateInput id="reservation-start" name="startDate" value={formData.startDate} onChange={handleInputChange} disabled={editingInStay} describedBy={editingInStay ? IN_STAY_HINT_ID : undefined} />
-            </div>
-            <div className="form-group">
-              <label htmlFor="reservation-end">Fecha de Fin</label>
-              <DateInput id="reservation-end" name="endDate" value={formData.endDate} onChange={handleInputChange} min={minEndDate} />
-            </div>
-            <div className="form-group">
-              <label htmlFor="reservation-amount">Monto Total (opcional)</label>
-              <input
-                id="reservation-amount"
-                type="number"
-                step="0.01"
-                name="totalAmount"
-                value={formData.totalAmount}
-                onChange={handleInputChange}
-                placeholder="Vacío = tarifa dinámica"
-              />
-              <p className="field-hint">
-                {!editingId
-                  ? 'Si lo dejás vacío se cobra la tarifa del día según ocupación y antelación.'
-                  : nightlyRate !== null
-                    ? `Si cambiás las fechas, el monto se recalcula con la tarifa pactada ($${nightlyRate.toFixed(2)} por noche). Podés corregirlo a mano.`
-                    : 'Si cambiás las fechas, revisá el monto.'}
-              </p>
-            </div>
+            <FormField
+              id="reservation-room" as="select" label="Habitación"
+              name="roomId" value={formData.roomId} onChange={handleInputChange} disabled={editingInStay}
+              noteId={editingInStay ? IN_STAY_HINT_ID : undefined}
+              error={errors.roomId}
+            >
+              <option value="">Seleccionar habitación</option>
+              {rooms.map((room) => (
+                <option key={room.id} value={room.id}>
+                  {room.number} {room.category ? `- ${room.category.name}` : ''}
+                </option>
+              ))}
+            </FormField>
+            <FormField
+              id="reservation-guest" as="select" label="Huésped"
+              name="guestId" value={formData.guestId} onChange={handleInputChange} disabled={Boolean(editingId)}
+              error={errors.guestId}
+            >
+              <option value="">Seleccionar huésped</option>
+              {guests.map((guest) => (
+                <option key={guest.id} value={guest.id}>
+                  {guest.user?.username} ({guest.documentNumber})
+                </option>
+              ))}
+            </FormField>
+            <FormField
+              id="reservation-start" as={DateInput} label="Fecha de Inicio"
+              name="startDate" value={formData.startDate} onChange={handleInputChange} disabled={editingInStay}
+              noteId={editingInStay ? IN_STAY_HINT_ID : undefined}
+              error={errors.startDate}
+            />
+            <FormField
+              id="reservation-end" as={DateInput} label="Fecha de Fin"
+              name="endDate" value={formData.endDate} onChange={handleInputChange} min={minEndDate}
+              error={errors.endDate}
+            />
+            <FormField
+              id="reservation-amount" label="Monto Total (opcional)"
+              type="number" step="0.01" name="totalAmount" value={formData.totalAmount} onChange={handleInputChange} placeholder="Vacío = tarifa dinámica"
+              error={errors.totalAmount}
+              hint={amountHint}
+            />
             <button type="submit" className="btn btn-success" disabled={loading}>
               {loading ? 'Guardando...' : editingId ? 'Actualizar' : 'Guardar'}
             </button>
@@ -313,7 +332,7 @@ export default function Reservations() {
             <p className="field-hint">Elegí las dos fechas para filtrar por rango.</p>
           )}
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -341,7 +360,7 @@ export default function Reservations() {
                 <td>
                   <span className={`badge badge-${reservation.status}`}>{reservation.status}</span>
                 </td>
-                <td>{reservation.totalAmount ? `$${reservation.totalAmount.toFixed(2)}` : '-'}</td>
+                <td>{reservation.totalAmount ? `${formatPrice(reservation.totalAmount)}` : '-'}</td>
                 <td>
                   <button className="btn btn-small" onClick={(e) => { e.stopPropagation(); handleSelect(reservation.id); }}>
                     Ver detalle
@@ -361,7 +380,7 @@ export default function Reservations() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {selected && (
           <div className="details-card">
             <h4>Reserva N° {selected.id}</h4>
@@ -370,23 +389,23 @@ export default function Reservations() {
             <p><strong>Fin:</strong> {selected.endDate} ({selected.nights} {selected.nights === 1 ? 'noche' : 'noches'})</p>
             <p>
               <strong>Habitación:</strong> N° {selected.room ? selected.room.number : selected.roomId}
-              {selected.room && ` · Piso ${selected.room.floor}`}
-              {selected.room?.category && ` · ${selected.room.category.name}`}
+              {selected.room && `, piso ${selected.room.floor}`}
+              {selected.room?.category && `, ${selected.room.category.name}`}
             </p>
-            <p><strong>Alojamiento:</strong> ${(selected.totalAmount ?? 0).toFixed(2)}</p>
+            <p><strong>Alojamiento:</strong> {formatPrice((selected.totalAmount ?? 0))}</p>
             {selected.consumedAmenities.length > 0 && (
               <>
                 <p><strong>Servicios consumidos:</strong></p>
                 <ul>
                   {selected.consumedAmenities.map((line) => (
                     <li key={line.id}>
-                      {line.amenityName ?? `Cupo #${line.quotaId}`} × {line.quantity} — ${(line.totalAmount ?? 0).toFixed(2)}
+                      {line.amenityName ?? `Cupo #${line.quotaId}`} × {line.quantity}: {formatPrice((line.totalAmount ?? 0))}
                     </li>
                   ))}
                 </ul>
               </>
             )}
-            <p><strong>Total:</strong> ${selected.total.toFixed(2)}</p>
+            <p><strong>Total:</strong> {formatPrice(selected.total)}</p>
 
             <h4>Huésped</h4>
             {selected.guest ? (

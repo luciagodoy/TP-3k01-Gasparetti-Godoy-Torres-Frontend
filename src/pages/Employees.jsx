@@ -1,16 +1,26 @@
 import { useState } from 'react';
 import { employeeService } from '../services/resources';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const EMPLOYEE_STATUS = { ACTIVE: 'activo', INACTIVE: 'inactivo' };
 
 const emptyForm = { firstName: '', lastName: '', email: '', phone: '', position: '', status: EMPLOYEE_STATUS.ACTIVE };
+const REQUIRED = {
+  firstName: 'Completá el nombre.',
+  lastName: 'Completá el apellido.',
+  email: 'Completá el email.',
+  position: 'Completá el puesto.',
+};
 
 export default function Employees() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
@@ -31,11 +41,13 @@ export default function Employees() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    clearError(name);
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
     setShowForm(false);
   };
@@ -44,9 +56,12 @@ export default function Employees() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
-    if (!formData.firstName.trim() || !formData.lastName.trim() || !formData.email.trim() || !formData.position.trim()) {
-      setError('Nombre, apellido, email y puesto son requeridos.');
+    const missing = missingFields(formData, REQUIRED);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
       return;
     }
 
@@ -71,12 +86,14 @@ export default function Employees() {
       fetchEmployees();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
   };
 
   const handleEdit = (employee) => {
+    showErrors();
     setFormData({
       firstName: employee.firstName,
       lastName: employee.lastName,
@@ -122,34 +139,40 @@ export default function Employees() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="employee-first-name">Nombre</label>
-              <input id="employee-first-name" type="text" name="firstName" value={formData.firstName} onChange={handleChange} placeholder="Nombre" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="employee-last-name">Apellido</label>
-              <input id="employee-last-name" type="text" name="lastName" value={formData.lastName} onChange={handleChange} placeholder="Apellido" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="employee-email">Email</label>
-              <input id="employee-email" type="email" name="email" value={formData.email} onChange={handleChange} placeholder="empleado@hotel.com" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="employee-phone">Teléfono</label>
-              <input id="employee-phone" type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="123456789" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="employee-position">Puesto</label>
-              <input id="employee-position" type="text" name="position" value={formData.position} onChange={handleChange} placeholder="Ej: Recepcionista" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="employee-status">Estado</label>
-              <select id="employee-status" name="status" value={formData.status} onChange={handleChange}>
-                <option value={EMPLOYEE_STATUS.ACTIVE}>Activo</option>
-                <option value={EMPLOYEE_STATUS.INACTIVE}>Inactivo</option>
-              </select>
-            </div>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
+            <FormField
+              id="employee-first-name" label="Nombre"
+              type="text" name="firstName" value={formData.firstName} onChange={handleChange} placeholder="Nombre"
+              error={errors.firstName}
+            />
+            <FormField
+              id="employee-last-name" label="Apellido"
+              type="text" name="lastName" value={formData.lastName} onChange={handleChange} placeholder="Apellido"
+              error={errors.lastName}
+            />
+            <FormField
+              id="employee-email" label="Email"
+              type="email" name="email" value={formData.email} onChange={handleChange} placeholder="empleado@hotel.com"
+              error={errors.email}
+            />
+            <FormField
+              id="employee-phone" label="Teléfono"
+              type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="123456789"
+              error={errors.phone}
+            />
+            <FormField
+              id="employee-position" label="Puesto"
+              type="text" name="position" value={formData.position} onChange={handleChange} placeholder="Ej: Recepcionista"
+              error={errors.position}
+            />
+            <FormField
+              id="employee-status" as="select" label="Estado"
+              name="status" value={formData.status} onChange={handleChange}
+              error={errors.status}
+            >
+              <option value={EMPLOYEE_STATUS.ACTIVE}>Activo</option>
+              <option value={EMPLOYEE_STATUS.INACTIVE}>Inactivo</option>
+            </FormField>
             <button type="submit" className="btn btn-success" disabled={loading}>
               {loading ? 'Guardando...' : editingId ? 'Actualizar' : 'Guardar'}
             </button>

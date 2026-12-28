@@ -159,7 +159,8 @@
 .form-group.has-error {
   input,
   select,
-  textarea {
+  textarea,
+  .date-input-trigger {
     border-color: var(--danger);
     box-shadow: 0 0 0 3px var(--danger-ring);
   }

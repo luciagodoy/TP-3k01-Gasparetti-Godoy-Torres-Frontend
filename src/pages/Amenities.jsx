@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { amenityService } from '../services/resources';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const emptyForm = { name: '', description: '' };
+const REQUIRED = { name: 'Completá el nombre.' };
 
 export default function Amenities() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
@@ -29,11 +34,13 @@ export default function Amenities() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    clearError(name);
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
     setShowForm(false);
   };
@@ -42,9 +49,12 @@ export default function Amenities() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
-    if (!formData.name.trim()) {
-      setError('El nombre es requerido.');
+    const missing = missingFields(formData, REQUIRED);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
       return;
     }
 
@@ -62,12 +72,14 @@ export default function Amenities() {
       fetchAmenities();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
   };
 
   const handleEdit = (amenity) => {
+    showErrors();
     setFormData({ name: amenity.name, description: amenity.description || '' });
     setEditingId(amenity.id);
     setShowForm(true);
@@ -106,15 +118,17 @@ export default function Amenities() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="amenity-name">Nombre</label>
-              <input id="amenity-name" type="text" name="name" value={formData.name} onChange={handleChange} placeholder="Ej: Desayuno buffet" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="amenity-description">Descripción</label>
-              <textarea id="amenity-description" name="description" value={formData.description} onChange={handleChange} placeholder="Descripción breve del servicio"></textarea>
-            </div>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
+            <FormField
+              id="amenity-name" label="Nombre"
+              type="text" name="name" value={formData.name} onChange={handleChange} placeholder="Ej: Desayuno buffet"
+              error={errors.name}
+            />
+            <FormField
+              id="amenity-description" as="textarea" label="Descripción"
+              name="description" value={formData.description} onChange={handleChange} placeholder="Descripción breve del servicio"
+              error={errors.description}
+            />
             <button type="submit" className="btn btn-success" disabled={loading}>
               {loading ? 'Guardando...' : editingId ? 'Actualizar' : 'Guardar'}
             </button>

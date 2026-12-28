@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { cityService, provinceService } from '../services/resources';
+import useFieldErrors from '../hooks/useFieldErrors';
 import useQuery from '../hooks/useQuery';
+import FormField from '../components/FormField';
 import Notice from '../components/Notice';
+import { CHECK_FIELDS_MESSAGE, missingFields } from '../utils/requiredFields';
 import '../styles/pages.scss';
 
 const emptyForm = { name: '', provinceId: '' };
+const REQUIRED = { name: 'Completá el nombre.', provinceId: 'Elegí una provincia.' };
 
 export default function Cities() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
+  const { formRef, errors, showErrors, clearError } = useFieldErrors();
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
@@ -35,11 +40,13 @@ export default function Cities() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    clearError(name);
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const resetForm = () => {
     setFormData(emptyForm);
+    showErrors();
     setEditingId(null);
     setShowForm(false);
   };
@@ -48,9 +55,12 @@ export default function Cities() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    showErrors();
 
-    if (!formData.name.trim() || !formData.provinceId) {
-      setError('Nombre y provincia son requeridos.');
+    const missing = missingFields(formData, REQUIRED);
+    if (missing) {
+      setError(CHECK_FIELDS_MESSAGE);
+      showErrors(missing);
       return;
     }
 
@@ -68,12 +78,14 @@ export default function Cities() {
       fetchCities();
     } catch (err) {
       setError(err.message);
+      showErrors(err.fields);
     } finally {
       setLoading(false);
     }
   };
 
   const handleEdit = (city) => {
+    showErrors();
     setFormData({ name: city.name, provinceId: city.provinceId ?? city.province?.id ?? '' });
     setEditingId(city.id);
     setShowForm(true);
@@ -112,20 +124,22 @@ export default function Cities() {
 
       {showForm && (
         <div className="form-container">
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label htmlFor="city-name">Nombre</label>
-              <input id="city-name" type="text" name="name" value={formData.name} onChange={handleChange} placeholder="Ej: Río Cuarto" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="city-province">Provincia</label>
-              <select id="city-province" name="provinceId" value={formData.provinceId} onChange={handleChange}>
-                <option value="">Seleccionar provincia</option>
-                {provinces.map((province) => (
-                  <option key={province.id} value={province.id}>{province.name}</option>
-                ))}
-              </select>
-            </div>
+          <form ref={formRef} onSubmit={handleSubmit} noValidate>
+            <FormField
+              id="city-name" label="Nombre"
+              type="text" name="name" value={formData.name} onChange={handleChange} placeholder="Ej: Río Cuarto"
+              error={errors.name}
+            />
+            <FormField
+              id="city-province" as="select" label="Provincia"
+              name="provinceId" value={formData.provinceId} onChange={handleChange}
+              error={errors.provinceId}
+            >
+              <option value="">Seleccionar provincia</option>
+              {provinces.map((province) => (
+                <option key={province.id} value={province.id}>{province.name}</option>
+              ))}
+            </FormField>
             <button type="submit" className="btn btn-success" disabled={loading}>
               {loading ? 'Guardando...' : editingId ? 'Actualizar' : 'Guardar'}
             </button>

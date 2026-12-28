@@ -26,7 +26,7 @@ describe('GuestSelector', () => {
   it('summarises one room and one guest when nothing was chosen yet', () => {
     render(<Harness />);
 
-    expect(trigger()).toHaveTextContent('1 habitación · 1 huésped');
+    expect(trigger()).toHaveTextContent('1 habitación, 1 huésped');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -39,7 +39,7 @@ describe('GuestSelector', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agregar un huésped' }));
 
     expect(onChange).toHaveBeenLastCalledWith({ target: { name: 'people', value: 2 } });
-    expect(trigger()).toHaveTextContent('1 habitación · 2 huéspedes');
+    expect(trigger()).toHaveTextContent('1 habitación, 2 huéspedes');
   });
 
   it('cannot go below one guest or above the largest room', () => {

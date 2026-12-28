@@ -5,12 +5,14 @@ import CategorySelector from './CategorySelector';
 import DateInput from './DateInput';
 import GuestSelector from './GuestSelector';
 import { largestCapacity } from '../models';
+import { validateStayDates } from '../utils/stayDates';
 import '../styles/booking-bar.scss';
 
 const emptyFilters = { startDate: '', endDate: '', categoryId: '', people: '' };
 
 export default function BookingBar() {
   const navigate = useNavigate();
+  const [dateError, setDateError] = useState(null);
   const [categories, setCategories] = useState([]);
   const [filters, setFilters] = useState(emptyFilters);
 
@@ -20,11 +22,19 @@ export default function BookingBar() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    if (name === 'startDate' || name === 'endDate') setDateError(null);
     setFilters((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const validation = validateStayDates(filters);
+    setDateError(validation);
+    if (validation) {
+      const invalidId = validation.field === 'startDate' ? 'booking-start-date' : 'booking-end-date';
+      e.currentTarget.elements.namedItem(invalidId)?.focus();
+      return;
+    }
     navigate('/search', { state: filters });
   };
 
@@ -33,13 +43,23 @@ export default function BookingBar() {
   return (
     <form className="booking-bar" onSubmit={handleSubmit}>
       <div className="booking-bar-field">
-        <label htmlFor="booking-start-date">Check In</label>
-        <DateInput id="booking-start-date" name="startDate" value={filters.startDate} onChange={handleChange} min={today} />
+        <label htmlFor="booking-start-date">Entrada</label>
+        <DateInput
+          id="booking-start-date"
+          invalid={dateError?.field === 'startDate'}
+          describedBy={dateError?.field === 'startDate' ? 'booking-date-error' : undefined}
+          name="startDate"
+          value={filters.startDate}
+          onChange={handleChange}
+          min={today}
+        />
       </div>
       <div className="booking-bar-field">
-        <label htmlFor="booking-end-date">Check Out</label>
+        <label htmlFor="booking-end-date">Salida</label>
         <DateInput
           id="booking-end-date"
+          invalid={dateError?.field === 'endDate'}
+          describedBy={dateError?.field === 'endDate' ? 'booking-date-error' : undefined}
           name="endDate"
           value={filters.endDate}
           onChange={handleChange}
@@ -58,9 +78,10 @@ export default function BookingBar() {
         />
       </div>
       <div className="booking-bar-field">
-        <label htmlFor="booking-people">Número de huéspedes</label>
+        <label htmlFor="booking-people">Habitaciones y huéspedes</label>
         <GuestSelector id="booking-people" name="people" value={filters.people} onChange={handleChange} max={largestCapacity(categories)} />
       </div>
+      {dateError && <p id="booking-date-error" className="stay-date-error" role="alert">{dateError.message}</p>}
       <button type="submit" className="booking-bar-submit">Buscar Habitaciones</button>
     </form>
   );

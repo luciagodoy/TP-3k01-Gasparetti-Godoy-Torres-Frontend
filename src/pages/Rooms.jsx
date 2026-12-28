@@ -3,6 +3,7 @@ import { roomCategoryService, roomService } from '../services/resources';
 import useQuery from '../hooks/useQuery';
 import DateInput from '../components/DateInput';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
 import '../styles/pages.scss';
 const ROOM_STATUS_OPTIONS = [
   { value: 'disponible', label: 'Disponible' },
@@ -233,7 +234,7 @@ export default function Rooms() {
             <p className="field-hint">Elegí las dos fechas para filtrar por disponibilidad.</p>
           )}
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Número</th>
@@ -254,7 +255,7 @@ export default function Rooms() {
                 <td>{room.number}</td>
                 <td>{room.floor}</td>
                 <td>{room.category ? room.category.name : room.categoryId}</td>
-                <td>{room.category ? `$${room.category.pricePerNight.toFixed(2)}` : '-'}</td>
+                <td>{room.category ? `${formatPrice(room.category.pricePerNight)}` : '-'}</td>
                 <td><span className={`badge badge-${room.status}`}>{room.status}</span></td>
                 <td>
                   <button className="btn btn-small" onClick={(e) => { e.stopPropagation(); setSelected(room); }}>
@@ -273,7 +274,7 @@ export default function Rooms() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {selected && (
           <div className="details-card">
             <h4>Detalle de la habitación seleccionada</h4>
@@ -283,7 +284,7 @@ export default function Rooms() {
             <p><strong>Categoría:</strong> {selected.category?.name || selected.categoryId}</p>
             <p><strong>Estado:</strong> {selected.status}</p>
             <p><strong>Capacidad:</strong> {selected.category?.capacity ?? '-'}</p>
-            <p><strong>Precio por noche:</strong> {selected.category ? `$${selected.category.pricePerNight.toFixed(2)}` : '-'}</p>
+            <p><strong>Precio por noche:</strong> {selected.category ? `${formatPrice(selected.category.pricePerNight)}` : '-'}</p>
             <button className="btn btn-secondary" onClick={() => setSelected(null)}>
               Cerrar detalle
             </button>

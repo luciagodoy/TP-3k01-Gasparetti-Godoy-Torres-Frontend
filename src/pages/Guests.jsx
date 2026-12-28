@@ -29,7 +29,7 @@ function GuestHistory({ guestId }) {
       {loading && <p>Cargando...</p>}
       {!loading && !error && reservations.length === 0 && <p>Este huésped todavía no tiene reservas.</p>}
       {reservations.length > 0 && (
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Reserva</th>
@@ -50,7 +50,7 @@ function GuestHistory({ guestId }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </>
   );
@@ -243,7 +243,7 @@ export default function Guests() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>Usuario</th>
@@ -280,7 +280,7 @@ export default function Guests() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {selected && (
           <div className="details-card">
             <h4>Detalle del huésped seleccionado</h4>

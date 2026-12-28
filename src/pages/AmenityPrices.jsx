@@ -3,6 +3,7 @@ import { amenityPriceService, amenityService } from '../services/resources';
 import useQuery from '../hooks/useQuery';
 import DateInput from '../components/DateInput';
 import Notice from '../components/Notice';
+import { formatPrice } from '../utils/currency';
 import '../styles/pages.scss';
 
 const emptyForm = { amenityId: '', price: '', validFrom: '', validTo: '' };
@@ -164,7 +165,7 @@ export default function AmenityPrices() {
             />
           </div>
         </div>
-        <table className="table">
+        <div className="table-scroll"><table className="table">
           <thead>
             <tr>
               <th>ID</th>
@@ -184,7 +185,7 @@ export default function AmenityPrices() {
               >
                 <td>{price.id}</td>
                 <td>{price.amenity?.name || '-'}</td>
-                <td>${price.price.toFixed(2)}</td>
+                <td>{formatPrice(price.price)}</td>
                 <td>{price.validFrom}</td>
                 <td>{price.validTo || 'Sin límite'}</td>
                 <td>
@@ -201,14 +202,14 @@ export default function AmenityPrices() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {selected && (
           <div className="details-card">
             <h4>Detalle del precio</h4>
             <p><strong>ID:</strong> {selected.id}</p>
             <p><strong>Servicio:</strong> {selected.amenity?.name || '-'}</p>
-            <p><strong>Precio:</strong> ${selected.price.toFixed(2)}</p>
+            <p><strong>Precio:</strong> {formatPrice(selected.price)}</p>
             <p><strong>Vigente desde:</strong> {selected.validFrom}</p>
             <p><strong>Vigente hasta:</strong> {selected.validTo || 'Sin límite'}</p>
             <button className="btn btn-secondary" onClick={() => setSelected(null)}>Cerrar detalle</button>

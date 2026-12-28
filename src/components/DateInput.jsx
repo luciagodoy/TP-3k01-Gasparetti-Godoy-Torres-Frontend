@@ -32,7 +32,7 @@ const daysInMonth = (y, m) => new Date(y, m, 0).getDate();
 // Selector de fecha propio: al abrirse muestra sólo los días del mes activo
 // (celdas vacías para el desfase inicial, sin días de los meses vecinos) y
 // muestra el valor elegido como dd/mm/aaaa.
-export default function DateInput({ id, name, value, onChange, min, max, placeholder = 'dd/mm/yyyy', disabled = false, describedBy }) {
+export default function DateInput({ id, name, value, onChange, min, max, placeholder = 'dd/mm/yyyy', disabled = false, describedBy, invalid }) {
   const [open, setOpen] = useState(false);
   // Si se deshabilita con el calendario abierto, se cierra: si no, quedaba abierto "oculto"
   // y reaparecía solo al volver a habilitarse.
@@ -102,6 +102,8 @@ export default function DateInput({ id, name, value, onChange, min, max, placeho
         className="date-input-trigger"
         onClick={() => setOpen((o) => !o)}
         disabled={disabled}
+        aria-expanded={open}
+        aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
       >
         {value ? formatDisplay(value) : <span className="date-input-placeholder">{placeholder}</span>}

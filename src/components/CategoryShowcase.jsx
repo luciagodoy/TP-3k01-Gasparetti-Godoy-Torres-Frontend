@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { roomCategoryService } from '../services/resources';
 import ImageGallery from './ImageGallery';
+import { formatPrice } from '../utils/currency';
 import '../styles/rooms.scss';
 
 export default function CategoryShowcase() {
@@ -20,28 +21,23 @@ export default function CategoryShowcase() {
 
   return (
     <section className="category-showcase">
-      <div className="category-showcase-header">
-        <span className="eyebrow">Nuestras categorías</span>
-        <h2>Habitaciones y suites</h2>
-      </div>
-      <div className="room-grid">
+      <h2>Habitaciones y suites</h2>
+      <ul className="category-list">
         {categories.map((category) => (
-          <div className="room-card" key={category.id}>
-            <ImageGallery images={category.imageUrls} alt={category.name} />
-            <div className="room-card-body">
-              <h3 className="room-card-title">{category.name}</h3>
-              <p className="room-card-meta">Hasta {category.capacity} personas</p>
-              {category.description && <p className="room-card-meta">{category.description}</p>}
-              <p className="room-card-price">${(category.pricePerNight ?? 0).toFixed(0)} / noche</p>
-              <div className="room-card-footer">
-                <button className="btn btn-success" onClick={() => handleBook(category)}>
-                  Reservar
-                </button>
-              </div>
+          <li className="category-row" key={category.id}>
+            {category.imageUrls.length > 0 && <ImageGallery images={category.imageUrls} alt={category.name} />}
+            <div className="category-row-body">
+              <h3>{category.name}</h3>
+              {category.description && <p>{category.description}</p>}
+              <p>Hasta {category.capacity} personas</p>
+              <p className="category-row-price">Desde {formatPrice(category.pricePerNight)} por noche</p>
+              <button className="btn btn-success" onClick={() => handleBook(category)}>
+                Reservar
+              </button>
             </div>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
